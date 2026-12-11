@@ -1,0 +1,157 @@
+{
+  "common": {
+    "brand": "Opossibim",
+    "appTitle": "Opossibim — Quản lý sinh viên",
+    "adminName": "Nguyễn Minh Quân",
+    "adminRole": "Quản trị",
+    "signOut": "Đăng xuất",
+    "searchPlaceholder": "Tìm kiếm...",
+    "previous": "Trước",
+    "next": "Sau",
+    "empty": "Không có dữ liệu",
+    "close": "Đóng",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saveChanges": "Lưu thay đổi",
+    "saved": "Đã lưu",
+    "view": "Xem",
+    "viewAll": "Xem tất cả",
+    "options": "Tùy chọn",
+    "studentsUnit": "sinh viên"
+  },
+  "nav": {
+    "ariaLabel": "Điều hướng chính",
+    "dashboard": "Tổng quan",
+    "students": "Sinh viên",
+    "classes": "Lớp học",
+    "tuition": "Học phí",
+    "attendance": "Điểm danh",
+    "notices": "Thông báo",
+    "settings": "Cài đặt"
+  },
+  "header": {
+    "openMenu": "Mở menu",
+    "languageLabel": "Ngôn ngữ",
+    "switchToDark": "Chuyển giao diện tối",
+    "switchToLight": "Chuyển giao diện sáng"
+  },
+  "dashboard": {
+    "totalStudents": "Tổng sinh viên",
+    "classes": "Lớp học",
+    "tuitionMonthly": "Học phí (Tháng)",
+    "pendingRequests": "Chờ xử lý",
+    "tuitionChartTitle": "Thu học phí",
+    "period6m": "6 tháng gần đây",
+    "period12m": "6 tháng cuối năm",
+    "periodAria": "Khoảng thời gian",
+    "studentStatusTitle": "Trạng thái sinh viên",
+    "activeRateLabel": "Đang học",
+    "recentRequests": "Phản ánh gần đây"
+  },
+  "students": {
+    "searchPlaceholder": "Tìm theo tên, MSSV, lớp...",
+    "filter": "Lọc",
+    "filterAria": "Lọc trạng thái",
+    "allStatuses": "Tất cả trạng thái",
+    "export": "Xuất file",
+    "addStudent": "Thêm sinh viên",
+    "summary": "Hiển thị {{shown}} / {{total}} sinh viên",
+    "codePrefix": "MSSV: {{code}}",
+    "colStudent": "Sinh viên",
+    "colClass": "Lớp",
+    "colMajorYear": "Ngành & khóa",
+    "colStatus": "Trạng thái",
+    "colFee": "Học phí",
+    "colActions": "Thao tác",
+    "modalTitle": "Thêm sinh viên",
+    "fieldName": "Họ và tên",
+    "fieldNamePlaceholder": "Nguyễn Văn A",
+    "fieldCode": "MSSV",
+    "fieldCodePlaceholder": "SV-2024007",
+    "fieldClass": "Lớp",
+    "fieldMajor": "Ngành học",
+    "fieldYear": "Khóa",
+    "year1": "Năm 1",
+    "year2": "Năm 2",
+    "year3": "Năm 3",
+    "year4": "Năm 4",
+    "csvHeader": "MSSV,Họ tên,Lớp,Ngành,Khóa,Trạng thái,Học phí",
+    "csvFilename": "danh-sach-sinh-vien.csv"
+  },
+  "classes": {
+    "all": "Tất cả",
+    "open": "Còn chỗ",
+    "full": "Đủ sĩ số",
+    "paused": "Tạm ngưng",
+    "addClass": "Thêm lớp",
+    "representatives": "BAN CÁN SỰ",
+    "noRepresentatives": "Chưa phân công"
+  },
+  "tuition": {
+    "sectionTitle": "Khoản thu học phí",
+    "downloadReport": "Tải báo cáo",
+    "collected": "Đã thu",
+    "pendingDues": "Chờ thanh toán",
+    "overdue": "Quá hạn",
+    "colStudent": "Sinh viên",
+    "colInvoice": "Mã hóa đơn",
+    "colAmount": "Số tiền",
+    "colDueDate": "Hạn đóng",
+    "colStatus": "Trạng thái",
+    "colAction": "Thao tác"
+  },
+  "attendance": {
+    "todayLabel": "Hôm nay, 11/12/2026",
+    "markAllPresent": "Có mặt tất cả",
+    "saveAttendance": "Lưu điểm danh",
+    "present": "Có mặt",
+    "absent": "Vắng",
+    "colStudent": "Sinh viên",
+    "colClass": "Lớp",
+    "colCheckIn": "Giờ vào",
+    "colStatus": "Trạng thái"
+  },
+  "notices": {
+    "sectionTitle": "Bảng thông báo",
+    "addNotice": "Thêm thông báo",
+    "markRead": "Đánh dấu đã đọc",
+    "markUnread": "Đánh dấu chưa đọc",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "unread": "Chưa đọc",
+    "read": "Đã đọc",
+    "modalTitle": "Thêm thông báo",
+    "fieldTitle": "Tiêu đề",
+    "fieldBody": "Nội dung",
+    "submit": "Đăng",
+    "defaultTag": "Thông báo"
+  },
+  "settings": {
+    "sectionTitle": "Thông tin tài khoản",
+    "changeAvatar": "Đổi ảnh đại diện",
+    "avatarHint": "JPG, PNG. Tối đa 800KB",
+    "lastName": "Họ",
+    "firstName": "Tên",
+    "email": "Email",
+    "role": "Vai trò",
+    "roleValue": "Quản trị đào tạo"
+  },
+  "status": {
+    "active": "Đang học",
+    "paused": "Bảo lưu",
+    "inactive": "Nghỉ học"
+  },
+  "feeStatus": {
+    "paid": "Đã đóng",
+    "pending": "Chờ đóng",
+    "overdue": "Quá hạn"
+  },
+  "classStatus": {
+    "open": "CÒN CHỖ",
+    "full": "ĐỦ SĨ SỐ",
+    "paused": "TẠM NGƯNG"
+  },
+  "requestStatus": {
+    "pending": "Chờ duyệt",
+    "approved": "Đã duyệt"
+  }
+}

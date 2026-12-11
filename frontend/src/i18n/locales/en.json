@@ -1,0 +1,157 @@
+{
+  "common": {
+    "brand": "Opossibim",
+    "appTitle": "Opossibim — Student Management",
+    "adminName": "Nguyễn Minh Quân",
+    "adminRole": "Admin",
+    "signOut": "Sign Out",
+    "searchPlaceholder": "Search...",
+    "previous": "Previous",
+    "next": "Next",
+    "empty": "No data",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveChanges": "Save Changes",
+    "saved": "Saved",
+    "view": "View",
+    "viewAll": "View All",
+    "options": "Options",
+    "studentsUnit": "students"
+  },
+  "nav": {
+    "ariaLabel": "Primary navigation",
+    "dashboard": "Dashboard",
+    "students": "Students",
+    "classes": "Classes",
+    "tuition": "Tuition",
+    "attendance": "Attendance",
+    "notices": "Notices",
+    "settings": "Settings"
+  },
+  "header": {
+    "openMenu": "Open menu",
+    "languageLabel": "Language",
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme"
+  },
+  "dashboard": {
+    "totalStudents": "Total Students",
+    "classes": "Classes",
+    "tuitionMonthly": "Tuition (Monthly)",
+    "pendingRequests": "Pending",
+    "tuitionChartTitle": "Tuition Collection",
+    "period6m": "Last 6 Months",
+    "period12m": "Second Half Year",
+    "periodAria": "Time period",
+    "studentStatusTitle": "Student Status",
+    "activeRateLabel": "Active",
+    "recentRequests": "Recent Requests"
+  },
+  "students": {
+    "searchPlaceholder": "Search by name, ID, class...",
+    "filter": "Filter",
+    "filterAria": "Filter status",
+    "allStatuses": "All statuses",
+    "export": "Export",
+    "addStudent": "Add Student",
+    "summary": "Showing {{shown}} of {{total}} students",
+    "codePrefix": "ID: {{code}}",
+    "colStudent": "Student",
+    "colClass": "Class",
+    "colMajorYear": "Major & Year",
+    "colStatus": "Status",
+    "colFee": "Tuition",
+    "colActions": "Actions",
+    "modalTitle": "Add Student",
+    "fieldName": "Full Name",
+    "fieldNamePlaceholder": "Nguyen Van A",
+    "fieldCode": "Student ID",
+    "fieldCodePlaceholder": "SV-2024007",
+    "fieldClass": "Class",
+    "fieldMajor": "Major",
+    "fieldYear": "Year",
+    "year1": "1st Year",
+    "year2": "2nd Year",
+    "year3": "3rd Year",
+    "year4": "4th Year",
+    "csvHeader": "ID,Name,Class,Major,Year,Status,Tuition",
+    "csvFilename": "students-list.csv"
+  },
+  "classes": {
+    "all": "All",
+    "open": "Open",
+    "full": "Full",
+    "paused": "Paused",
+    "addClass": "Add Class",
+    "representatives": "REPRESENTATIVES",
+    "noRepresentatives": "Unassigned"
+  },
+  "tuition": {
+    "sectionTitle": "Tuition Payments",
+    "downloadReport": "Download Report",
+    "collected": "Collected",
+    "pendingDues": "Pending Dues",
+    "overdue": "Overdue",
+    "colStudent": "Student",
+    "colInvoice": "Invoice ID",
+    "colAmount": "Amount",
+    "colDueDate": "Due Date",
+    "colStatus": "Status",
+    "colAction": "Action"
+  },
+  "attendance": {
+    "todayLabel": "Today, Dec 11, 2026",
+    "markAllPresent": "Mark All Present",
+    "saveAttendance": "Save Attendance",
+    "present": "Present",
+    "absent": "Absent",
+    "colStudent": "Student",
+    "colClass": "Class",
+    "colCheckIn": "In Time",
+    "colStatus": "Status"
+  },
+  "notices": {
+    "sectionTitle": "Notice Board",
+    "addNotice": "Add Notice",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "markAllRead": "Mark all as read",
+    "unread": "Unread",
+    "read": "Read",
+    "modalTitle": "Add Notice",
+    "fieldTitle": "Title",
+    "fieldBody": "Message",
+    "submit": "Publish",
+    "defaultTag": "Notice"
+  },
+  "settings": {
+    "sectionTitle": "Account Settings",
+    "changeAvatar": "Change Avatar",
+    "avatarHint": "JPG, PNG. Max size 800KB",
+    "lastName": "Last Name",
+    "firstName": "First Name",
+    "email": "Email Address",
+    "role": "Role",
+    "roleValue": "Academic Admin"
+  },
+  "status": {
+    "active": "Active",
+    "paused": "Paused",
+    "inactive": "Inactive"
+  },
+  "feeStatus": {
+    "paid": "Paid",
+    "pending": "Pending",
+    "overdue": "Overdue"
+  },
+  "classStatus": {
+    "open": "OPEN",
+    "full": "FULL",
+    "paused": "PAUSED"
+  },
+  "requestStatus": {
+    "pending": "Pending",
+    "approved": "Approved"
+  }
+}
