@@ -1,101 +1,194 @@
 import { useState } from 'react';
-import { Calendar, Clock } from 'lucide-react';
+import { Plus, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
-  AttendanceToggle,
-  Avatar,
   Badge,
   Button,
-  Card,
   DataTable,
-  type AttendanceStatus,
+  Input,
+  Modal,
+  type BadgeTone,
   type TableColumn,
 } from '../components/ui';
-import { initialAttendance } from '../data/mockData';
-import type { AttendanceRecord } from '../types/student';
+import type { MaintenanceStatus, MaintenanceTicket } from '../types/student';
 import './features.css';
 
-/**
- * Daily attendance sheet matching the reference Attendance screen.
- */
-export function AttendanceView() {
+export interface AttendanceViewProps {
+  tickets: MaintenanceTicket[];
+  onCreateTicket: (ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>) => void;
+  onAdvanceTicket: (id: string) => void;
+}
+
+const ticketToneMap: Record<MaintenanceStatus, BadgeTone> = {
+  new: 'danger',
+  assigned: 'info',
+  in_progress: 'warning',
+  completed: 'success',
+};
+
+export function AttendanceView({
+  tickets,
+  onCreateTicket,
+  onAdvanceTicket,
+}: AttendanceViewProps) {
   const { t } = useTranslation();
-  const [records, setRecords] = useState<AttendanceRecord[]>(initialAttendance);
-  const [saved, setSaved] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [roomCode, setRoomCode] = useState('A-101');
+  const [reportedBy, setReportedBy] = useState('Nguyễn Minh Anh');
+  const [equipment, setEquipment] = useState('');
+  const [description, setDescription] = useState('');
 
-  const updateStatus = (studentId: string, status: AttendanceStatus) => {
-    setSaved(false);
-    setRecords((prev) =>
-      prev.map((r) => (r.studentId === studentId ? { ...r, status } : r)),
-    );
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!equipment.trim() || !description.trim()) return;
+    onCreateTicket({
+      roomCode: roomCode.trim(),
+      reportedBy: reportedBy.trim(),
+      equipment: equipment.trim(),
+      description: description.trim(),
+    });
+    setEquipment('');
+    setDescription('');
+    setModalOpen(false);
   };
 
-  const markAllPresent = () => {
-    setSaved(false);
-    setRecords((prev) => prev.map((r) => ({ ...r, status: 'present' })));
-  };
-
-  const columns: TableColumn<AttendanceRecord>[] = [
+  const columns: TableColumn<MaintenanceTicket>[] = [
     {
-      key: 'student',
-      header: t('attendance.colStudent'),
-      render: (r) => (
-        <div className="stack-row">
-          <Avatar name={r.studentName} />
-          <span className="cell-primary">{r.studentName}</span>
+      key: 'ticket',
+      header: t('maintenance.colTicket'),
+      render: (tk) => (
+        <div className="stack-col">
+          <span className="cell-primary">{tk.ticketCode}</span>
+          <span className="cell-sub">
+            Phòng {tk.roomCode} • {tk.createdAt}
+          </span>
         </div>
       ),
     },
     {
-      key: 'className',
-      header: t('attendance.colClass'),
-      render: (r) => <span className="cell-sub">{r.className}</span>,
+      key: 'equipment',
+      header: t('maintenance.colEquipment'),
+      render: (tk) => (
+        <div className="stack-col">
+          <span className="cell-primary">{tk.equipment}</span>
+          <span className="cell-sub">{tk.description}</span>
+          {tk.resolutionNote && (
+            <span className="cell-sub">Kết quả: {tk.resolutionNote}</span>
+          )}
+        </div>
+      ),
     },
     {
-      key: 'checkInTime',
-      header: t('attendance.colCheckIn'),
-      render: (r) => (
-        <span className="stack-row" style={{ gap: 6, color: 'var(--color-text-secondary)' }}>
-          <Clock size={14} />
-          <span className="tabular-nums">{r.checkInTime}</span>
+      key: 'technician',
+      header: t('maintenance.colTechnician'),
+      render: (tk) => (
+        <span className="cell-sub">
+          {tk.technician ?? t('maintenance.unassigned')}
         </span>
       ),
     },
     {
       key: 'status',
-      header: t('attendance.colStatus'),
-      render: (r) => (
-        <AttendanceToggle
-          value={r.status}
-          onChange={(next) => updateStatus(r.studentId, next)}
-        />
+      header: t('maintenance.colStatus'),
+      render: (tk) => (
+        <Badge tone={ticketToneMap[tk.status]}>
+          {t(`maintenanceStatus.${tk.status}`)}
+        </Badge>
       ),
+    },
+    {
+      key: 'action',
+      header: t('maintenance.colAction'),
+      align: 'right',
+      render: (tk) => {
+        if (tk.status === 'completed') {
+          return <span className="cell-sub">—</span>;
+        }
+        const label =
+          tk.status === 'new'
+            ? t('maintenance.assignBtn')
+            : tk.status === 'assigned'
+              ? t('maintenance.startBtn')
+              : t('maintenance.completeBtn');
+        return (
+          <Button
+            size="sm"
+            variant={tk.status === 'in_progress' ? 'primary' : 'outline'}
+            icon={<Wrench size={14} />}
+            onClick={() => onAdvanceTicket(tk.id)}
+          >
+            {label}
+          </Button>
+        );
+      },
     },
   ];
 
   return (
     <>
-      <Card className="toolbar-card">
-        <div className="stack-row" style={{ gap: 8 }}>
-          <Calendar size={18} color="var(--color-text-secondary)" />
-          <span className="cell-primary">{t('attendance.todayLabel')}</span>
-          {saved && <Badge tone="success">{t('common.saved')}</Badge>}
-        </div>
-
-        <div className="toolbar-actions">
-          <Button variant="secondary" onClick={markAllPresent}>
-            {t('attendance.markAllPresent')}
-          </Button>
-          <Button onClick={() => setSaved(true)}>{t('attendance.saveAttendance')}</Button>
-        </div>
-      </Card>
+      <div className="section-head section-head--flush">
+        <h2 className="section-title">{t('maintenance.sectionTitle')}</h2>
+        <Button icon={<Plus size={15} />} onClick={() => setModalOpen(true)}>
+          {t('maintenance.createTicket')}
+        </Button>
+      </div>
 
       <DataTable
         columns={columns}
-        rows={records}
-        getRowKey={(r) => r.studentId}
+        rows={tickets}
+        getRowKey={(tk) => tk.id}
         headerStyle="title"
       />
+
+      <Modal
+        open={modalOpen}
+        title={t('maintenance.modalCreateTitle')}
+        onClose={() => setModalOpen(false)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="create-ticket-form">
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-ticket-form" className="form-grid" onSubmit={handleSubmit}>
+          <div className="settings-grid-2">
+            <Input
+              id="tk-room"
+              label={t('maintenance.fieldRoom')}
+              value={roomCode}
+              onChange={(e) => setRoomCode(e.target.value)}
+              required
+            />
+            <Input
+              id="tk-reporter"
+              label={t('maintenance.fieldReporter')}
+              value={reportedBy}
+              onChange={(e) => setReportedBy(e.target.value)}
+              required
+            />
+          </div>
+          <Input
+            id="tk-equipment"
+            label={t('maintenance.fieldEquipment')}
+            placeholder={t('maintenance.fieldEquipmentPlaceholder')}
+            value={equipment}
+            onChange={(e) => setEquipment(e.target.value)}
+            required
+          />
+          <Input
+            id="tk-desc"
+            label={t('maintenance.fieldDescription')}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            required
+          />
+        </form>
+      </Modal>
     </>
   );
 }

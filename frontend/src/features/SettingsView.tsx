@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Avatar, Badge, Button, Card, Input } from '../components/ui';
 import './features.css';
 
-/**
- * Account settings card matching the reference left-aligned profile form.
- */
 export function SettingsView() {
   const { t } = useTranslation();
   const [firstName, setFirstName] = useState('Minh Quân');
   const [lastName, setLastName] = useState('Nguyễn');
-  const [email, setEmail] = useState('quan.nguyen@opossibim.edu.vn');
+  const [phone, setPhone] = useState('0908 112 233');
+  const [email, setEmail] = useState('bql.ktx@opossibim.edu.vn');
   const [saved, setSaved] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
@@ -59,18 +57,34 @@ export function SettingsView() {
           />
         </div>
 
-        <Input
-          id="acc-email"
-          type="email"
-          label={t('settings.email')}
-          value={email}
-          onChange={(e) => {
-            setSaved(false);
-            setEmail(e.target.value);
-          }}
-        />
+        <div className="settings-grid-2">
+          <Input
+            id="acc-phone"
+            label={t('settings.phone')}
+            value={phone}
+            onChange={(e) => {
+              setSaved(false);
+              setPhone(e.target.value);
+            }}
+          />
+          <Input
+            id="acc-email"
+            type="email"
+            label={t('settings.email')}
+            value={email}
+            onChange={(e) => {
+              setSaved(false);
+              setEmail(e.target.value);
+            }}
+          />
+        </div>
 
-        <Input id="acc-role" label={t('settings.role')} value={t('settings.roleValue')} disabled />
+        <Input
+          id="acc-role"
+          label={t('settings.role')}
+          value={t('settings.roleValue')}
+          disabled
+        />
 
         <hr className="settings-divider" />
 

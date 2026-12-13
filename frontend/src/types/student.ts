@@ -1,56 +1,82 @@
-import type { AttendanceStatus } from '../components/ui';
-
 export type NavSection =
   | 'dashboard'
-  | 'students'
-  | 'classes'
-  | 'tuition'
-  | 'attendance'
+  | 'residents'
+  | 'rooms'
+  | 'registrations'
+  | 'billing'
+  | 'maintenance'
   | 'notices'
   | 'settings';
 
-export type StudentStatus = 'active' | 'paused' | 'inactive';
-export type FeeStatus = 'paid' | 'pending' | 'overdue';
-export type RequestStatus = 'pending' | 'approved';
+export type StayStatus = 'staying' | 'pending_checkin' | 'checked_out';
+export type InvoiceStatus = 'paid' | 'partial' | 'unpaid';
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+export type RoomStatus = 'available' | 'full' | 'maintenance';
+export type RoomFilter = 'all' | RoomStatus;
+export type MaintenanceStatus = 'new' | 'assigned' | 'in_progress' | 'completed';
 
-export interface Student {
+export interface Resident {
   id: string;
-  code: string;
+  studentCode: string;
   name: string;
-  className: string;
-  major: string;
-  year: string;
-  status: StudentStatus;
-  feeStatus: FeeStatus;
+  phone: string;
+  building: string;
+  roomCode: string;
+  bedCode: string;
+  stayStatus: StayStatus;
+  feeStatus: InvoiceStatus;
 }
 
-export type ClassFilter = 'all' | 'open' | 'full' | 'paused';
-
-export interface ClassGroup {
+export interface DormRoom {
   id: string;
-  code: string;
-  program: string;
-  status: Exclude<ClassFilter, 'all'>;
+  building: string;
+  roomCode: string;
+  roomType: string;
+  status: RoomStatus;
   capacity: number;
-  enrolled: number;
-  representatives: string[];
+  occupied: number;
+  occupants: string[];
 }
 
-export interface TuitionInvoice {
+export interface DormRegistration {
+  id: string;
+  studentCode: string;
+  studentName: string;
+  preferredBuilding: string;
+  roomType: string;
+  submittedAt: string;
+  status: RegistrationStatus;
+  rejectReason?: string;
+}
+
+export interface DormInvoice {
   id: string;
   invoiceCode: string;
+  period: string;
   studentName: string;
-  amount: string;
+  roomCode: string;
+  roomFee: number;
+  electricOld: number;
+  electricNew: number;
+  waterOld: number;
+  waterNew: number;
+  totalAmount: number;
+  paidAmount: number;
   dueDate: string;
-  status: FeeStatus;
+  status: InvoiceStatus;
 }
 
-export interface AttendanceRecord {
-  studentId: string;
-  studentName: string;
-  className: string;
-  checkInTime: string;
-  status: AttendanceStatus;
+export interface MaintenanceTicket {
+  id: string;
+  ticketCode: string;
+  roomCode: string;
+  reportedBy: string;
+  equipment: string;
+  description: string;
+  createdAt: string;
+  technician?: string;
+  resolutionNote?: string;
+  status: MaintenanceStatus;
 }
 
 export interface NoticeItem {
@@ -60,11 +86,4 @@ export interface NoticeItem {
   body: string;
   tags: string[];
   read: boolean;
-}
-
-export interface StudentRequest {
-  id: string;
-  studentName: string;
-  meta: string;
-  status: RequestStatus;
 }

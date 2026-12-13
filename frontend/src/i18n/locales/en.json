@@ -1,11 +1,11 @@
 {
   "common": {
-    "brand": "Opossibim",
-    "appTitle": "Opossibim — Student Management",
+    "brand": "Opossibim Dorm",
+    "appTitle": "Opossibim — Dormitory Management",
     "adminName": "Nguyễn Minh Quân",
-    "adminRole": "Admin",
+    "adminRole": "Dorm Admin",
     "signOut": "Sign Out",
-    "searchPlaceholder": "Search...",
+    "searchPlaceholder": "Search resident, room, invoice...",
     "previous": "Previous",
     "next": "Next",
     "empty": "No data",
@@ -17,17 +17,18 @@
     "view": "View",
     "viewAll": "View All",
     "options": "Options",
-    "studentsUnit": "students"
+    "millionUnit": "M VND"
   },
   "nav": {
-    "ariaLabel": "Primary navigation",
-    "dashboard": "Dashboard",
-    "students": "Students",
-    "classes": "Classes",
-    "tuition": "Tuition",
-    "attendance": "Attendance",
+    "ariaLabel": "Dormitory navigation",
+    "dashboard": "Dorm Overview",
+    "residents": "Residents",
+    "rooms": "Rooms & Beds",
+    "registrations": "Registrations",
+    "billing": "Billing & Utilities",
+    "maintenance": "Maintenance",
     "notices": "Notices",
-    "settings": "Settings"
+    "settings": "Profile & Settings"
   },
   "header": {
     "openMenu": "Open menu",
@@ -36,122 +37,177 @@
     "switchToLight": "Switch to light theme"
   },
   "dashboard": {
-    "totalStudents": "Total Students",
-    "classes": "Classes",
-    "tuitionMonthly": "Tuition (Monthly)",
-    "pendingRequests": "Pending",
-    "tuitionChartTitle": "Tuition Collection",
-    "period6m": "Last 6 Months",
-    "period12m": "Second Half Year",
+    "availableBeds": "Available / Total Beds",
+    "activeRooms": "Active Rooms",
+    "monthlyRevenue": "Dec Dorm Revenue",
+    "pendingItems": "Pending Requests & Issues",
+    "revenueChartTitle": "Room & Utility Revenue",
+    "period6m": "First 6 Months",
+    "period12m": "Last 6 Months",
     "periodAria": "Time period",
-    "studentStatusTitle": "Student Status",
-    "activeRateLabel": "Active",
-    "recentRequests": "Recent Requests"
+    "bedStatusTitle": "Bed Occupancy Rate",
+    "occupancyRateLabel": "Occupied",
+    "recentRegistrations": "Recent Dorm Registrations"
   },
-  "students": {
-    "searchPlaceholder": "Search by name, ID, class...",
+  "residents": {
+    "searchPlaceholder": "Search by name, student ID, room...",
     "filter": "Filter",
-    "filterAria": "Filter status",
+    "filterAria": "Filter stay status",
     "allStatuses": "All statuses",
-    "export": "Export",
-    "addStudent": "Add Student",
-    "summary": "Showing {{shown}} of {{total}} students",
+    "export": "Export CSV",
+    "addResident": "Add Resident",
+    "summary": "Showing {{shown}} of {{total}} residents",
     "codePrefix": "ID: {{code}}",
-    "colStudent": "Student",
-    "colClass": "Class",
-    "colMajorYear": "Major & Year",
-    "colStatus": "Status",
-    "colFee": "Tuition",
+    "colResident": "Resident",
+    "colRoomBed": "Building / Room / Bed",
+    "colPhone": "Phone",
+    "colStayStatus": "Stay Status",
+    "colFee": "Dorm Fee",
     "colActions": "Actions",
-    "modalTitle": "Add Student",
+    "modalTitle": "Add Dorm Resident",
     "fieldName": "Full Name",
     "fieldNamePlaceholder": "Nguyen Van A",
     "fieldCode": "Student ID",
-    "fieldCodePlaceholder": "SV-2024007",
-    "fieldClass": "Class",
-    "fieldMajor": "Major",
-    "fieldYear": "Year",
-    "year1": "1st Year",
-    "year2": "2nd Year",
-    "year3": "3rd Year",
-    "year4": "4th Year",
-    "csvHeader": "ID,Name,Class,Major,Year,Status,Tuition",
-    "csvFilename": "students-list.csv"
+    "fieldCodePlaceholder": "SV-2025001",
+    "fieldPhone": "Phone Number",
+    "fieldPhonePlaceholder": "0909 123 456",
+    "fieldBuilding": "Building",
+    "fieldRoom": "Room Code",
+    "fieldBed": "Bed Code",
+    "csvHeader": "ID,Name,Phone,Building,Room,Bed,Stay Status,Dorm Fee",
+    "csvFilename": "dorm-residents.csv"
   },
-  "classes": {
+  "rooms": {
     "all": "All",
-    "open": "Open",
+    "available": "Available",
     "full": "Full",
-    "paused": "Paused",
-    "addClass": "Add Class",
-    "representatives": "REPRESENTATIVES",
-    "noRepresentatives": "Unassigned"
+    "maintenance": "Maintenance",
+    "addRoom": "Add Room",
+    "occupants": "OCCUPANTS",
+    "noOccupants": "Empty room",
+    "bedCount": "{{occupied}}/{{capacity}} beds",
+    "modalTitle": "Add New Room",
+    "fieldBuilding": "Building",
+    "fieldRoomCode": "Room Code",
+    "fieldRoomCodePlaceholder": "Room A-103",
+    "fieldRoomType": "Room Type",
+    "fieldCapacity": "Capacity (beds)"
   },
-  "tuition": {
-    "sectionTitle": "Tuition Payments",
-    "downloadReport": "Download Report",
-    "collected": "Collected",
-    "pendingDues": "Pending Dues",
-    "overdue": "Overdue",
+  "registrations": {
+    "sectionTitle": "Dormitory Registration Applications",
+    "all": "All",
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
     "colStudent": "Student",
-    "colInvoice": "Invoice ID",
-    "colAmount": "Amount",
-    "colDueDate": "Due Date",
+    "colPreference": "Building / Room Preference",
+    "colDate": "Submitted",
     "colStatus": "Status",
-    "colAction": "Action"
+    "colAction": "Review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectModalTitle": "Reject Application",
+    "rejectReasonLabel": "Rejection Reason (required)",
+    "rejectReasonPlaceholder": "Provide a clear reason to notify the student...",
+    "confirmReject": "Confirm Rejection"
   },
-  "attendance": {
-    "todayLabel": "Today, Dec 11, 2026",
-    "markAllPresent": "Mark All Present",
-    "saveAttendance": "Save Attendance",
-    "present": "Present",
-    "absent": "Absent",
-    "colStudent": "Student",
-    "colClass": "Class",
-    "colCheckIn": "In Time",
-    "colStatus": "Status"
+  "billing": {
+    "sectionTitle": "Dormitory Fees & Utilities",
+    "createInvoice": "Create Invoice",
+    "collected": "Collected",
+    "partial": "Partial / Pending",
+    "outstandingDebt": "Outstanding Debt",
+    "colStudent": "Resident & Room",
+    "colInvoice": "Invoice / Period",
+    "colUtility": "Electric / Water",
+    "colAmount": "Total / Paid",
+    "colStatus": "Status",
+    "colAction": "Action",
+    "detailTitle": "Invoice Details",
+    "roomFee": "Room Fee",
+    "electricUsage": "Electricity ({{old}} → {{new}} kWh)",
+    "waterUsage": "Water ({{old}} → {{new}} m³)",
+    "remainingDebt": "Remaining Debt",
+    "recordPayment": "Mark Paid in Full",
+    "modalCreateTitle": "Create Room & Utility Invoice",
+    "fieldStudent": "Resident",
+    "fieldRoom": "Room",
+    "fieldPeriod": "Period",
+    "fieldRoomFee": "Room Fee (VND)",
+    "fieldElecOld": "Old Electric Meter",
+    "fieldElecNew": "New Electric Meter",
+    "fieldWaterOld": "Old Water Meter",
+    "fieldWaterNew": "New Water Meter",
+    "errorIndex": "New electric/water readings must be greater than or equal to old readings."
+  },
+  "maintenance": {
+    "sectionTitle": "Room Maintenance Requests",
+    "createTicket": "Report Issue",
+    "colTicket": "Ticket / Room",
+    "colEquipment": "Equipment & Description",
+    "colTechnician": "Technician",
+    "colStatus": "Progress",
+    "colAction": "Action",
+    "unassigned": "Unassigned",
+    "assignBtn": "Assign Tech",
+    "startBtn": "Start Work",
+    "completeBtn": "Complete",
+    "modalCreateTitle": "Report Room Equipment Issue",
+    "fieldRoom": "Room",
+    "fieldReporter": "Reported By",
+    "fieldEquipment": "Equipment",
+    "fieldEquipmentPlaceholder": "e.g. Ceiling fan, LED light, Faucet...",
+    "fieldDescription": "Description"
   },
   "notices": {
-    "sectionTitle": "Notice Board",
-    "addNotice": "Add Notice",
+    "sectionTitle": "Dormitory Notices",
+    "addNotice": "Post Notice",
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",
     "markAllRead": "Mark all as read",
     "unread": "Unread",
     "read": "Read",
-    "modalTitle": "Add Notice",
+    "modalTitle": "Post New Notice",
     "fieldTitle": "Title",
     "fieldBody": "Message",
     "submit": "Publish",
-    "defaultTag": "Notice"
+    "defaultTag": "Dorm Notice"
   },
   "settings": {
-    "sectionTitle": "Account Settings",
+    "sectionTitle": "Dorm Account Profile",
     "changeAvatar": "Change Avatar",
     "avatarHint": "JPG, PNG. Max size 800KB",
     "lastName": "Last Name",
     "firstName": "First Name",
+    "phone": "Contact Phone",
     "email": "Email Address",
     "role": "Role",
-    "roleValue": "Academic Admin"
+    "roleValue": "Dormitory Manager (Admin)"
   },
-  "status": {
-    "active": "Active",
-    "paused": "Paused",
-    "inactive": "Inactive"
+  "stayStatus": {
+    "staying": "Staying",
+    "pending_checkin": "Pending Check-in",
+    "checked_out": "Checked Out"
   },
-  "feeStatus": {
+  "invoiceStatus": {
     "paid": "Paid",
-    "pending": "Pending",
-    "overdue": "Overdue"
+    "partial": "Partial",
+    "unpaid": "Unpaid"
   },
-  "classStatus": {
-    "open": "OPEN",
+  "roomStatus": {
+    "available": "AVAILABLE",
     "full": "FULL",
-    "paused": "PAUSED"
+    "maintenance": "MAINTENANCE"
   },
-  "requestStatus": {
+  "registrationStatus": {
     "pending": "Pending",
-    "approved": "Approved"
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "maintenanceStatus": {
+    "new": "New",
+    "assigned": "Assigned",
+    "in_progress": "In Progress",
+    "completed": "Completed"
   }
 }

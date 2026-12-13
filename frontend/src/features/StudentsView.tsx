@@ -14,108 +14,115 @@ import {
   type BadgeTone,
   type TableColumn,
 } from '../components/ui';
-import type { FeeStatus, Student, StudentStatus } from '../types/student';
+import type { InvoiceStatus, Resident, StayStatus } from '../types/student';
 import './features.css';
 
 export interface StudentsViewProps {
-  students: Student[];
+  residents: Resident[];
   globalSearch: string;
-  onAddStudent: (student: Omit<Student, 'id'>) => void;
+  onAddResident: (resident: Omit<Resident, 'id'>) => void;
 }
 
-const statusToneMap: Record<StudentStatus, BadgeTone> = {
-  active: 'success',
-  paused: 'warning',
-  inactive: 'neutral',
+const stayToneMap: Record<StayStatus, BadgeTone> = {
+  staying: 'success',
+  pending_checkin: 'warning',
+  checked_out: 'neutral',
 };
 
-const feeToneMap: Record<FeeStatus, BadgeTone> = {
+const feeToneMap: Record<InvoiceStatus, BadgeTone> = {
   paid: 'success',
-  pending: 'warning',
-  overdue: 'danger',
+  partial: 'warning',
+  unpaid: 'danger',
 };
 
-/**
- * Student directory view with search, status filter, CSV export, and add modal.
- */
-export function StudentsView({ students, globalSearch, onAddStudent }: StudentsViewProps) {
+export function StudentsView({
+  residents,
+  globalSearch,
+  onAddResident,
+}: StudentsViewProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | StudentStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | StayStatus>('all');
   const [showFilterSelect, setShowFilterSelect] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [className, setClassName] = useState('KTPM-01');
-  const [major, setMajor] = useState('Kỹ thuật phần mềm');
-  const [year, setYear] = useState('year1');
+  const [studentCode, setStudentCode] = useState('');
+  const [phone, setPhone] = useState('');
+  const [building, setBuilding] = useState('Tòa A');
+  const [roomCode, setRoomCode] = useState('A-102');
+  const [bedCode, setBedCode] = useState('G-03');
 
   const combinedQuery = (query || globalSearch).trim().toLowerCase();
 
   const filtered = useMemo(() => {
-    return students.filter((st) => {
-      const matchesStatus = statusFilter === 'all' || st.status === statusFilter;
+    return residents.filter((res) => {
+      const matchesStatus = statusFilter === 'all' || res.stayStatus === statusFilter;
       if (!matchesStatus) return false;
       if (!combinedQuery) return true;
       return (
-        st.name.toLowerCase().includes(combinedQuery) ||
-        st.code.toLowerCase().includes(combinedQuery) ||
-        st.className.toLowerCase().includes(combinedQuery) ||
-        st.major.toLowerCase().includes(combinedQuery)
+        res.name.toLowerCase().includes(combinedQuery) ||
+        res.studentCode.toLowerCase().includes(combinedQuery) ||
+        res.roomCode.toLowerCase().includes(combinedQuery) ||
+        res.building.toLowerCase().includes(combinedQuery)
       );
     });
-  }, [students, statusFilter, combinedQuery]);
+  }, [residents, statusFilter, combinedQuery]);
 
-  const formatYear = (yearKey: string) =>
-    ['year1', 'year2', 'year3', 'year4'].includes(yearKey) ? t(`students.${yearKey}`) : yearKey;
-
-  const columns: TableColumn<Student>[] = [
+  const columns: TableColumn<Resident>[] = [
     {
       key: 'name',
-      header: t('students.colStudent'),
-      render: (st) => (
+      header: t('residents.colResident'),
+      render: (res) => (
         <div className="stack-row">
-          <Avatar name={st.name} />
+          <Avatar name={res.name} />
           <div className="stack-col">
-            <span className="cell-primary">{st.name}</span>
-            <span className="cell-sub">{t('students.codePrefix', { code: st.code })}</span>
+            <span className="cell-primary">{res.name}</span>
+            <span className="cell-sub">
+              {t('residents.codePrefix', { code: res.studentCode })}
+            </span>
           </div>
         </div>
       ),
     },
     {
-      key: 'className',
-      header: t('students.colClass'),
-      render: (st) => <span className="cell-primary">{st.className}</span>,
-    },
-    {
-      key: 'major',
-      header: t('students.colMajorYear'),
-      render: (st) => (
+      key: 'room',
+      header: t('residents.colRoomBed'),
+      render: (res) => (
         <div className="stack-col">
-          <span className="cell-primary">{st.major}</span>
-          <span className="cell-sub">{formatYear(st.year)}</span>
+          <span className="cell-primary">
+            {res.building} • {res.roomCode}
+          </span>
+          <span className="cell-sub">Giường {res.bedCode}</span>
         </div>
       ),
     },
     {
-      key: 'status',
-      header: t('students.colStatus'),
-      render: (st) => <Badge tone={statusToneMap[st.status]}>{t(`status.${st.status}`)}</Badge>,
+      key: 'phone',
+      header: t('residents.colPhone'),
+      render: (res) => <span className="cell-sub tabular-nums">{res.phone}</span>,
+    },
+    {
+      key: 'stayStatus',
+      header: t('residents.colStayStatus'),
+      render: (res) => (
+        <Badge tone={stayToneMap[res.stayStatus]}>
+          {t(`stayStatus.${res.stayStatus}`)}
+        </Badge>
+      ),
     },
     {
       key: 'feeStatus',
-      header: t('students.colFee'),
-      render: (st) => (
-        <Badge tone={feeToneMap[st.feeStatus]} variant="text">
-          {t(`feeStatus.${st.feeStatus}`)}
+      header: t('residents.colFee'),
+      render: (res) => (
+        <Badge tone={feeToneMap[res.feeStatus]} variant="text">
+          {t(`invoiceStatus.${res.feeStatus}`)}
         </Badge>
       ),
     },
     {
       key: 'actions',
-      header: t('students.colActions'),
+      header: t('residents.colActions'),
       align: 'right',
       render: () => (
         <Button variant="ghost" size="sm" aria-label={t('common.options')}>
@@ -126,10 +133,10 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
   ];
 
   const handleExportCsv = () => {
-    const header = t('students.csvHeader');
+    const header = t('residents.csvHeader');
     const lines = filtered.map(
       (s) =>
-        `"${s.code}","${s.name}","${s.className}","${s.major}","${formatYear(s.year)}","${t(`status.${s.status}`)}","${t(`feeStatus.${s.feeStatus}`)}"`,
+        `"${s.studentCode}","${s.name}","${s.phone}","${s.building}","${s.roomCode}","${s.bedCode}","${t(`stayStatus.${s.stayStatus}`)}","${t(`invoiceStatus.${s.feeStatus}`)}"`,
     );
     const blob = new Blob([`\uFEFF${[header, ...lines].join('\n')}`], {
       type: 'text/csv;charset=utf-8;',
@@ -137,25 +144,27 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = t('students.csvFilename');
+    link.download = t('residents.csvFilename');
     link.click();
     URL.revokeObjectURL(url);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !code.trim()) return;
-    onAddStudent({
+    if (!name.trim() || !studentCode.trim()) return;
+    onAddResident({
       name: name.trim(),
-      code: code.trim(),
-      className: className.trim(),
-      major: major.trim(),
-      year,
-      status: 'active',
-      feeStatus: 'pending',
+      studentCode: studentCode.trim(),
+      phone: phone.trim() || '0900 000 000',
+      building: building.trim(),
+      roomCode: roomCode.trim(),
+      bedCode: bedCode.trim(),
+      stayStatus: 'staying',
+      feeStatus: 'unpaid',
     });
     setName('');
-    setCode('');
+    setStudentCode('');
+    setPhone('');
     setModalOpen(false);
   };
 
@@ -165,7 +174,7 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
         <SearchInput
           bordered
           style={{ width: 320, maxWidth: '100%' }}
-          placeholder={t('students.searchPlaceholder')}
+          placeholder={t('residents.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -173,14 +182,14 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
         <div className="toolbar-actions">
           {showFilterSelect && (
             <Select
-              aria-label={t('students.filterAria')}
+              aria-label={t('residents.filterAria')}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'all' | StudentStatus)}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | StayStatus)}
               options={[
-                { value: 'all', label: t('students.allStatuses') },
-                { value: 'active', label: t('status.active') },
-                { value: 'paused', label: t('status.paused') },
-                { value: 'inactive', label: t('status.inactive') },
+                { value: 'all', label: t('residents.allStatuses') },
+                { value: 'staying', label: t('stayStatus.staying') },
+                { value: 'pending_checkin', label: t('stayStatus.pending_checkin') },
+                { value: 'checked_out', label: t('stayStatus.checked_out') },
               ]}
             />
           )}
@@ -189,13 +198,13 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
             icon={<Filter size={15} />}
             onClick={() => setShowFilterSelect((prev) => !prev)}
           >
-            {t('students.filter')}
+            {t('residents.filter')}
           </Button>
           <Button variant="outline" icon={<Download size={15} />} onClick={handleExportCsv}>
-            {t('students.export')}
+            {t('residents.export')}
           </Button>
           <Button icon={<Plus size={15} />} onClick={() => setModalOpen(true)}>
-            {t('students.addStudent')}
+            {t('residents.addResident')}
           </Button>
         </div>
       </Card>
@@ -205,7 +214,10 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
         rows={filtered}
         getRowKey={(s) => s.id}
         headerStyle="uppercase"
-        summaryText={t('students.summary', { shown: filtered.length, total: students.length })}
+        summaryText={t('residents.summary', {
+          shown: filtered.length,
+          total: residents.length,
+        })}
         page={1}
         totalPages={1}
         onPageChange={() => {}}
@@ -213,64 +225,69 @@ export function StudentsView({ students, globalSearch, onAddStudent }: StudentsV
 
       <Modal
         open={modalOpen}
-        title={t('students.modalTitle')}
+        title={t('residents.modalTitle')}
         onClose={() => setModalOpen(false)}
         footer={
           <>
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" form="add-student-form">
+            <Button type="submit" form="add-resident-form">
               {t('common.save')}
             </Button>
           </>
         }
       >
-        <form id="add-student-form" className="form-grid" onSubmit={handleSubmit}>
+        <form id="add-resident-form" className="form-grid" onSubmit={handleSubmit}>
           <Input
-            id="st-name"
-            label={t('students.fieldName')}
-            placeholder={t('students.fieldNamePlaceholder')}
+            id="res-name"
+            label={t('residents.fieldName')}
+            placeholder={t('residents.fieldNamePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
           <div className="settings-grid-2">
             <Input
-              id="st-code"
-              label={t('students.fieldCode')}
-              placeholder={t('students.fieldCodePlaceholder')}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
+              id="res-code"
+              label={t('residents.fieldCode')}
+              placeholder={t('residents.fieldCodePlaceholder')}
+              value={studentCode}
+              onChange={(e) => setStudentCode(e.target.value)}
               required
             />
             <Input
-              id="st-class"
-              label={t('students.fieldClass')}
-              value={className}
-              onChange={(e) => setClassName(e.target.value)}
+              id="res-phone"
+              label={t('residents.fieldPhone')}
+              placeholder={t('residents.fieldPhonePlaceholder')}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
             />
           </div>
           <div className="settings-grid-2">
-            <Input
-              id="st-major"
-              label={t('students.fieldMajor')}
-              value={major}
-              onChange={(e) => setMajor(e.target.value)}
-            />
             <Select
-              id="st-year"
-              label={t('students.fieldYear')}
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
+              id="res-building"
+              label={t('residents.fieldBuilding')}
+              value={building}
+              onChange={(e) => setBuilding(e.target.value)}
               options={[
-                { value: 'year1', label: t('students.year1') },
-                { value: 'year2', label: t('students.year2') },
-                { value: 'year3', label: t('students.year3') },
-                { value: 'year4', label: t('students.year4') },
+                { value: 'Tòa A', label: 'Tòa A' },
+                { value: 'Tòa B', label: 'Tòa B' },
               ]}
             />
+            <Input
+              id="res-room"
+              label={t('residents.fieldRoom')}
+              value={roomCode}
+              onChange={(e) => setRoomCode(e.target.value)}
+            />
           </div>
+          <Input
+            id="res-bed"
+            label={t('residents.fieldBed')}
+            value={bedCode}
+            onChange={(e) => setBedCode(e.target.value)}
+          />
         </form>
       </Modal>
     </>
