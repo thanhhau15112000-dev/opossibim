@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, Ref, SelectHTMLAttributes } from 'react';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './ui.css';
@@ -22,10 +22,14 @@ export function Input({ label, id, className = '', ...props }: InputProps) {
 
 export interface SearchInputProps extends InputHTMLAttributes<HTMLInputElement> {
   bordered?: boolean;
+  shortcut?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 export function SearchInput({
   bordered = false,
+  shortcut,
+  inputRef,
   className = '',
   placeholder,
   ...props
@@ -33,16 +37,20 @@ export function SearchInput({
   const { t } = useTranslation();
 
   return (
-    <div className={`ui-search ${bordered ? 'ui-search--bordered' : ''} ${className}`.trim()}>
+    <div
+      className={`ui-search ${bordered ? 'ui-search--bordered' : ''} ${shortcut ? 'ui-search--with-shortcut' : ''} ${className}`.trim()}
+    >
       <span className="ui-search__icon" aria-hidden="true">
         <Search size={16} />
       </span>
       <input
+        ref={inputRef}
         type="search"
         className="ui-search__input"
         placeholder={placeholder ?? t('common.searchPlaceholder')}
         {...props}
       />
+      {shortcut && <kbd className="ui-search__kbd">{shortcut}</kbd>}
     </div>
   );
 }

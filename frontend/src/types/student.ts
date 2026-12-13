@@ -14,6 +14,7 @@ export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
 export type RoomStatus = 'available' | 'full' | 'maintenance';
 export type RoomFilter = 'all' | RoomStatus;
 export type MaintenanceStatus = 'new' | 'assigned' | 'in_progress' | 'completed';
+export type MaintenancePriority = 'urgent' | 'medium' | 'low';
 
 export interface Resident {
   id: string;
@@ -32,6 +33,8 @@ export interface DormRoom {
   building: string;
   roomCode: string;
   roomType: string;
+  monthlyPrice?: number;
+  amenities?: string[];
   status: RoomStatus;
   capacity: number;
   occupied: number;
@@ -71,11 +74,15 @@ export interface MaintenanceTicket {
   ticketCode: string;
   roomCode: string;
   reportedBy: string;
+  category?: string;
   equipment: string;
   description: string;
+  priority?: MaintenancePriority;
   createdAt: string;
   technician?: string;
+  assignNote?: string;
   resolutionNote?: string;
+  repairCost?: number;
   status: MaintenanceStatus;
 }
 

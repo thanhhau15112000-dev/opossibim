@@ -1,7 +1,18 @@
-import { useState } from 'react';
-import { Bell, CheckCheck, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { Bell, CheckCheck, Megaphone, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Input, Modal } from '../components/ui';
+import { toast } from 'sonner';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Modal,
+  SegmentedTabs,
+  Select,
+} from '../components/ui';
+import { localizeLabel } from '../i18n/localizeData';
 import type { NoticeItem } from '../types/student';
 import './features.css';
 
@@ -9,44 +20,86 @@ export interface NoticesViewProps {
   notices: NoticeItem[];
   onToggleRead: (id: string) => void;
   onMarkAllRead: () => void;
-  onAddNotice: (title: string, body: string, defaultTag: string) => void;
+  onAddNotice: (title: string, body: string, tags: string[]) => void;
 }
 
-/**
- * Notice board feed with unread badge synchronization and mark-as-read/unread controls.
- */
+type NoticeFilter = 'all' | 'unread' | 'Khoản thu' | 'Bảo trì' | 'Nội quy KTX';
+
+const NOTICE_CATEGORIES = ['Khoản thu', 'Bảo trì', 'Nội quy KTX', 'Quan trọng'];
+
 export function NoticesView({
   notices,
   onToggleRead,
   onMarkAllRead,
   onAddNotice,
 }: NoticesViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'vi';
+  const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 220 });
+
+  const [filter, setFilter] = useState<NoticeFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [categoryTag, setCategoryTag] = useState('Nội quy KTX');
+  const [audience, setAudience] = useState('Tất cả sinh viên');
 
   const unreadCount = notices.filter((n) => !n.read).length;
+
+  const visibleNotices = useMemo(() => {
+    return notices.filter((item) => {
+      if (filter === 'all') return true;
+      if (filter === 'unread') return !item.read;
+      return item.tags.some((tag) => tag.toLowerCase().includes(filter.toLowerCase()));
+    });
+  }, [notices, filter]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
-    onAddNotice(title.trim(), body.trim(), t('notices.defaultTag'));
+    const tags = [categoryTag, audience];
+    onAddNotice(title.trim(), body.trim(), tags);
+    toast.success(
+      t('notices.toastPublished', { audience: localizeLabel(audience, lang) }),
+    );
     setTitle('');
     setBody('');
     setModalOpen(false);
   };
 
+  const handleMarkAll = () => {
+    onMarkAllRead();
+    toast.success(t('notices.toastAllRead'));
+  };
+
+  const handleToggleItem = (item: NoticeItem) => {
+    onToggleRead(item.id);
+    toast.info(
+      item.read ? t('notices.toastMarkedUnread') : t('notices.toastMarkedRead'),
+    );
+  };
+
   return (
     <>
-      <div className="section-head section-head--flush">
-        <h2 className="section-title">{t('notices.sectionTitle')}</h2>
+      <div className="section-head section-head--flush room-toolbar">
+        <SegmentedTabs
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: `${t('rooms.all')} (${notices.length})` },
+            { value: 'unread', label: `${t('notices.unread')} (${unreadCount})` },
+            { value: 'Khoản thu', label: t('notices.catBilling') },
+            { value: 'Bảo trì', label: t('notices.catMaintenance') },
+            { value: 'Nội quy KTX', label: t('notices.catRules') },
+          ]}
+        />
+
         <div className="toolbar-actions">
           <Button
             variant="secondary"
             icon={<CheckCheck size={15} />}
             disabled={unreadCount === 0}
-            onClick={onMarkAllRead}
+            onClick={handleMarkAll}
           >
             {t('notices.markAllRead')}
           </Button>
@@ -57,58 +110,68 @@ export function NoticesView({
       </div>
 
       <Card className="notice-card">
-        {notices.map((item) => {
-          const isUnread = !item.read;
-          return (
-            <div
-              key={item.id}
-              className={`notice-item ${isUnread ? 'notice-item--unread' : ''}`}
-            >
-              <span
-                className={`notice-item__icon ${isUnread ? '' : 'notice-item__icon--read'}`}
-                aria-hidden="true"
-              >
-                <Bell size={18} />
-              </span>
-              <div className="notice-item__main">
-                <div className="notice-item__top">
-                  <div className="notice-item__title-wrap">
-                    {isUnread && (
-                      <span
-                        className="notice-item__dot"
-                        aria-label={t('notices.unread')}
-                      />
-                    )}
-                    <span className={`cell-primary ${isUnread ? '' : 'notice-item__title--read'}`}>
-                      {item.title}
-                    </span>
-                  </div>
-                  <span className="cell-sub">{item.date}</span>
-                </div>
-                <p className="notice-item__body">{item.body}</p>
-                <div className="notice-item__footer">
-                  <div className="notice-item__tags">
-                    <Badge tone={isUnread ? 'info' : 'neutral'} variant="chip">
-                      {isUnread ? t('notices.unread') : t('notices.read')}
-                    </Badge>
-                    {item.tags.map((tag) => (
-                      <Badge key={tag} tone="neutral" variant="chip">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                  <Button
-                    variant={isUnread ? 'outline' : 'ghost'}
-                    size="sm"
-                    onClick={() => onToggleRead(item.id)}
-                  >
-                    {isUnread ? t('notices.markRead') : t('notices.markUnread')}
-                  </Button>
-                </div>
-              </div>
+        <div ref={listRef}>
+          {visibleNotices.length === 0 ? (
+            <div style={{ padding: 36, textAlign: 'center' }}>
+              <span className="cell-sub">{t('common.empty')}</span>
             </div>
-          );
-        })}
+          ) : (
+            visibleNotices.map((item) => {
+              const isUnread = !item.read;
+              return (
+                <div
+                  key={item.id}
+                  className={`notice-item ${isUnread ? 'notice-item--unread' : 'notice-item--read'}`}
+                >
+                  <span
+                    className={`notice-item__icon ${isUnread ? '' : 'notice-item__icon--read'}`}
+                    aria-hidden="true"
+                  >
+                    <Bell size={18} />
+                  </span>
+                  <div className="notice-item__main">
+                    <div className="notice-item__top">
+                      <div className="notice-item__title-wrap">
+                        {isUnread && (
+                          <span
+                            className="notice-item__dot"
+                            aria-label={t('notices.unread')}
+                          />
+                        )}
+                        <span
+                          className={`cell-primary ${isUnread ? '' : 'notice-item__title--read'}`}
+                        >
+                          {localizeLabel(item.title, lang)}
+                        </span>
+                      </div>
+                      <span className="cell-sub tabular-nums">{item.date}</span>
+                    </div>
+                    <p className="notice-item__body">{localizeLabel(item.body, lang)}</p>
+                    <div className="notice-item__footer">
+                      <div className="notice-item__tags">
+                        <Badge tone={isUnread ? 'info' : 'neutral'} variant="chip">
+                          {isUnread ? t('notices.unread') : t('notices.read')}
+                        </Badge>
+                        {item.tags.map((tag) => (
+                          <Badge key={tag} tone="neutral" variant="chip">
+                            {localizeLabel(tag, lang)}
+                          </Badge>
+                        ))}
+                      </div>
+                      <Button
+                        variant={isUnread ? 'outline' : 'ghost'}
+                        size="sm"
+                        onClick={() => handleToggleItem(item)}
+                      >
+                        {isUnread ? t('notices.markRead') : t('notices.markUnread')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </Card>
 
       <Modal
@@ -120,13 +183,40 @@ export function NoticesView({
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" form="add-notice-form">
+            <Button
+              type="submit"
+              form="add-notice-form"
+              icon={<Megaphone size={14} />}
+            >
               {t('notices.submit')}
             </Button>
           </>
         }
       >
         <form id="add-notice-form" className="form-grid" onSubmit={handleAdd}>
+          <div className="settings-grid-2">
+            <Select
+              id="notice-cat"
+              label={t('notices.fieldCategory')}
+              value={categoryTag}
+              onChange={(e) => setCategoryTag(e.target.value)}
+              options={NOTICE_CATEGORIES.map((c) => ({
+                value: c,
+                label: localizeLabel(c, lang),
+              }))}
+            />
+            <Select
+              id="notice-audience"
+              label={t('notices.fieldAudience')}
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              options={[
+                { value: 'Tất cả sinh viên', label: t('notices.audAll') },
+                { value: 'Tòa A', label: localizeLabel('Tòa A', lang) },
+                { value: 'Tòa B', label: localizeLabel('Tòa B', lang) },
+              ]}
+            />
+          </div>
           <Input
             id="notice-title"
             label={t('notices.fieldTitle')}
