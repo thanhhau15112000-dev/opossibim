@@ -20,6 +20,6 @@ Quản lý công khai giá điện, nước và ngày hiệu lực. Sau khi nh�
 
 Tiền phòng tính theo số ngày ở trên số ngày trong tháng. Điện nước chia theo số ngày mỗi người ở trong khoảng ghi. Sáu người ở đủ kỳ cùng chia 480.000đ thì Minh chịu 80.000đ. Cộng 500.000đ tiền phòng, Minh [trả một lần 580.000đ qua SePay](SEPAY.md).
 
-[ERD 15 bảng](ERD.md) · [Quy trình](LUONG_NGHIEP_VU.md)
+[ERD 16 bảng](ERD.md) · [Quy trình](LUONG_NGHIEP_VU.md)
 
 Tham khảo quy trình [nhận phòng](https://www.ktxhcm.edu.vn/sinh-vien-noi-tru/thong-bao-menu/ve-viec-dang-ky-o-ky-tuc-xa-nam-hoc-2026-2027), [ghi điện nước](https://ktx.tvu.edu.vn/page/ghi-dien-nuoc) và [báo hỏng](https://ktx.tvu.edu.vn/page/bao-hong).

@@ -8,7 +8,7 @@
 
 - **Base URL (Dev)**: `http://localhost:3001`
 - **Content-Type**: `application/json`
-- Worker xác minh JWT từ Cloudflare Access, kiểm tra trạng thái và quyền trong D1 trên từng yêu cầu.
+- Worker đọc cookie phiên, đối chiếu mã băm và hạn trong D1, từ chối tài khoản khóa.
 - **Tham số phân trang chuẩn**: `?page=1&limit=10&search=...`
 
 ### Định dạng JSON thành công (Single Resource)
@@ -51,7 +51,7 @@
 | HTTP Status | `code` gợi ý | Khi nào trả về |
 | :---: | :--- | :--- |
 | `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Dữ liệu đầu vào sai, vi phạm quy tắc nghiệp vụ (chỉ số điện mới < cũ, trả phòng còn nợ, từ chối đơn thiếu lý do...) |
-| `401` | `UNAUTHORIZED` | Thiếu JWT token, token không hợp lệ hoặc đã hết hạn |
+| `401` | `UNAUTHORIZED` | Phiên đăng nhập thiếu, không hợp lệ hoặc đã hết hạn |
 | `403` | `FORBIDDEN` | Đã đăng nhập nhưng sai Role hoặc vi phạm Ownership (xem/sửa dữ liệu của người khác) |
 | `404` | `NOT_FOUND` | Không tìm thấy bản ghi hoặc đường dẫn API |
 | `409` | `CONFLICT` | Trùng dữ liệu duy nhất (email, mã SV, mã phòng trong tòa, xếp trùng giường) |
@@ -73,7 +73,9 @@ Worker dùng Express và D1. API mật khẩu của bản PostgreSQL cũ chỉ c
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `TECHNICIAN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentCode` nếu đã có hồ sơ sinh viên) |
 
-Bản Workers không nhận mật khẩu hoặc JWT tự cấp. Cloudflare Access xác minh email bằng OTP. Đăng xuất tại `/cdn-cgi/access/logout`.
+- GET /api/auth/google cấp Client ID công khai và mã ngẫu nhiên cho lần đăng nhập.
+- POST /api/auth/google nhận credential từ Google Identity Services. Thành công trả 204 và cookie HttpOnly, Secure, SameSite=Lax. Sai token trả 401. Sai nguồn gửi hoặc tài khoản bị khóa trả 403.
+- POST /api/auth/logout hủy phiên hiện tại và trả 204.
 
 ---
 

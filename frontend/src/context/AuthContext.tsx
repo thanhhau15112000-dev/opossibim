@@ -25,9 +25,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, []);
 
-  function logout() {
+  async function logout() {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (response.status !== 204) throw new Error();
+    } catch {
+      setFailure('unavailable');
+      setUser(null);
+      return;
+    }
     setUser(null);
-    window.location.replace('/cdn-cgi/access/logout');
+    window.location.replace('/login');
   }
 
   return <AuthContext.Provider value={{ user, isLoading, failure, logout }}>{children}</AuthContext.Provider>;

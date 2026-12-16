@@ -2,53 +2,21 @@
 import { httpServerHandler } from 'cloudflare:node';
 import { env } from 'cloudflare:workers';
 import express from 'express';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { googleAuth } from './googleAuth.js';
 import { drizzle } from 'drizzle-orm/d1';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-type Bindings = { DB: D1Database; ACCESS_ISSUER: string; ACCESS_AUD: string };
+type Bindings = { DB: D1Database; GOOGLE_CLIENT_ID: string; APP_ORIGIN: string };
 const bindings = env as unknown as Bindings;
 const app = express();
 app.disable('x-powered-by');
 app.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
-let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
-app.use('/api', async (req, res, next) => {
-  const token = req.get('Cf-Access-Jwt-Assertion');
-  if (!token && req.method === 'GET' && req.path === '/auth/login') {
-    return res.redirect(303, '/login?access=unavailable');
-  }
-  if (!token) return res.sendStatus(401);
-  const { ACCESS_ISSUER: issuer, ACCESS_AUD: audience, DB } = bindings;
-  if (!issuer || !audience || !DB) return res.sendStatus(503);
-  keys ??= createRemoteJWKSet(new URL(issuer + '/cdn-cgi/access/certs'));
-  const claims = await jwtVerify(token, keys, {
-    issuer, audience, algorithms: ['RS256'], requiredClaims: ['exp', 'sub', 'email'],
-  }).catch(() => null);
-  const email = claims?.payload.email;
-  if (typeof email !== 'string' || !z.email().safeParse(email).success) return res.sendStatus(401);
+app.use('/api/auth', express.json({ limit: '16kb' }));
+googleAuth(app, bindings.DB, bindings.GOOGLE_CLIENT_ID, bindings.APP_ORIGIN);
 
-  // Access policy controls admission. Only pre-provisioned users get staff roles.
-  const db = drizzle(DB);
-  const address = email.trim().toLowerCase();
-  const lookup = sql`SELECT u.id, u.email, u.full_name AS fullName, u.phone, u.role,
-    u.is_active AS active, s.student_code AS studentCode
-    FROM users u LEFT JOIN students s ON s.user_id=u.id WHERE u.email=${address}`;
-  type Account = { id: string; role: string; active: number };
-  let account = await db.get<Account>(lookup);
-  if (!account) {
-    await db.run(sql`INSERT INTO users(id,email,full_name) VALUES
-      (${crypto.randomUUID()},${address},${address}) ON CONFLICT(email) DO NOTHING`);
-    account = await db.get<Account>(lookup);
-  }
-  if (!account?.active) return res.sendStatus(403);
-  res.locals.user = account;
-  next();
-});
-
-app.get('/api/auth/login', (_req, res) => res.redirect(303, '/'));
 app.get('/api/auth/me', (_req, res) => res.json({ success: true, data: res.locals.user }));
 app.get('/api/rooms', async (_req, res) => {
   if (res.locals.user.role !== 'ADMIN') return res.sendStatus(403);

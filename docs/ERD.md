@@ -1,9 +1,10 @@
-# ERD · 15 bảng quản lý nội trú
+# ERD · 16 bảng quản lý nội trú
 
 Thiết kế đích. [Prisma hiện tại](../backend/prisma/schema.prisma) còn 10 bảng. Sơ đồ ghi các trường nghiệp vụ chính, khóa chính (PK), khóa ngoại (FK) và giá trị duy nhất (UK).
 
 ```mermaid
 erDiagram
+    users ||--o{ sessions : user_id
     users ||--o| students : user_id
     buildings ||--o{ rooms : building_id
     rooms ||--o{ beds : room_id
@@ -31,9 +32,18 @@ erDiagram
     users {
         uuid id PK
         string email UK
+        string google_sub UK "nullable"
+        string avatar_url "nullable"
+        datetime last_login_at "nullable"
         string full_name
         string role
         bool is_active
+    }
+    sessions {
+        string id PK "SHA-256"
+        uuid user_id FK
+        int created_at
+        int expires_at
     }
     students {
         uuid id PK
@@ -171,6 +181,8 @@ erDiagram
 ```
 
 ## Ràng buộc khi triển khai
+
+- **Phiên đăng nhập.** Một tài khoản có thể có nhiều phiên. D1 chỉ lưu mã băm của khóa phiên. Mỗi phiên hết hạn sau 8 giờ. Đăng xuất xóa phiên hiện tại. Mọi yêu cầu kiểm tra trạng thái và vai trò mới nhất của tài khoản.
 
 - **Phân khu.** Phòng kế thừa khu nam hoặc nữ của tòa. Tòa hỗn hợp phân khu theo phòng. Kiểm tra khu với hồ sơ khi nhận và chuyển phòng. Không đổi khu nếu mâu thuẫn với người đang ở.
 - **Tra cứu.** Từ mã sinh viên hoặc họ tên, tìm lần ở đang hiệu lực rồi nối giường, phòng và tòa. Không lưu thêm địa chỉ phòng hiện tại trong hồ sơ sinh viên.

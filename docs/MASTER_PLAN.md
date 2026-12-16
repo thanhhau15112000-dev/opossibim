@@ -2,7 +2,7 @@
 
 Kế hoạch hiện hành gồm [9 tuần từ 09/12/2026 đến 09/02/2027](https://docs.google.com/spreadsheets/d/1gz1_GZPAYXdtKZhBaYtgndHM308AMY7CVabESExT9QI/edit?gid=1365176328#gid=1365176328). Hai tuần đầu dành cho thiết kế và môi trường. Tuần 3–7 triển khai phân khu, sơ đồ phòng, tra cứu, lưu trú, thu phí, bảo trì và báo cáo. Tuần 8–9 kiểm thử và bàn giao.
 
-Thiết kế hiện hành dùng [15 bảng](ERD.md), [một khoản thu cho mỗi hóa đơn](SEPAY.md) và [Workers cùng D1](DEPLOYMENT.md).
+Thiết kế hiện hành dùng [16 bảng](ERD.md), [một khoản thu cho mỗi hóa đơn](SEPAY.md) và [Workers cùng D1](DEPLOYMENT.md).
 
 ## Bản lưu kế hoạch trước khi chuyển sang Cloudflare
 

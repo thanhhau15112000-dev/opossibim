@@ -1,6 +1,6 @@
 # THIẾT KẾ LUỒNG NGHIỆP VỤ — HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ (OPOSSIBIM)
 
-> [Thiết kế dữ liệu 15 bảng](ERD.md) · [Thanh toán một lần qua SePay](SEPAY.md)
+> [Thiết kế dữ liệu 16 bảng](ERD.md) · [Thanh toán một lần qua SePay](SEPAY.md)
 
 ---
 
@@ -16,7 +16,7 @@ Hệ thống gồm **3 vai trò chính**:
 
 | Module / Chức năng | Ban quản lý (`ADMIN`) | Kỹ thuật viên (`TECHNICIAN`) | Sinh viên (`STUDENT`) |
 | :--- | :---: | :---: | :---: |
-| Đăng nhập bằng OTP và xem hồ sơ cá nhân | Có | Có | Có |
+| Đăng nhập bằng Google và xem hồ sơ cá nhân | Có | Có | Có |
 | Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ | ✅ |
 | Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | ❌ | Chỉ xem hồ sơ bản thân |
 | Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem phòng liên quan sự cố | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
@@ -31,7 +31,7 @@ Hệ thống gồm **3 vai trò chính**:
 | Cổng sinh viên (Trang tổng quan cá nhân) | ❌ | ❌ | ✅ |
 
 > **Quy tắc bảo mật bắt buộc**:
-> - Mọi API private phải đi qua Middleware xác thực JWT (`401 Unauthorized` nếu thiếu/hết hạn token).
+> - Mọi API private phải đi qua Middleware xác thực phiên D1 (`401 Unauthorized` nếu thiếu/hết hạn phiên).
 > - Kiểm tra Role (`403 Forbidden` nếu vượt quyền) và kiểm tra quyền sở hữu tài nguyên (Ownership Check — sinh viên không được sửa `id` trên URL/API để xem hồ sơ, hóa đơn, đơn đăng ký của sinh viên khác).
 
 ---
@@ -76,8 +76,8 @@ flowchart TD
 
 - **Tác nhân**: Tất cả vai trò (`ADMIN`, `TECHNICIAN`, `STUDENT`).
 - **Luồng xử lý**:
-  1. Cloudflare Access gửi OTP đến email được phép. Worker kiểm tra chữ ký, nơi phát hành, ứng dụng nhận và hạn của JWT.
-  2. D1 cấp STUDENT cho email mới. Quản lý và kỹ thuật phải được cấp trước. Chặn tài khoản khóa.
+  1. Cả ba vai trò đăng nhập bằng Google. Worker xác minh chữ ký, nơi phát hành, ứng dụng nhận, hạn, email và mã ngẫu nhiên của lượt đăng nhập.
+  2. Tra cứu bằng Google sub. Khi liên kết lần đầu, chỉ dùng email Gmail hoặc Google Workspace đã xác minh để nhận tài khoản cấp trước. Giữ nguyên vai trò hiện có. Người mới nhận STUDENT và cần đối chiếu mã sinh viên trước khi đăng ký nội trú.
   3. Giao diện lấy phiên qua `/api/auth/me` và điều hướng theo vai trò.
      - `ADMIN` -> `/admin/dashboard`
      - `TECHNICIAN` -> `/technician/maintenance`
@@ -268,5 +268,5 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 | 6 | Trả phòng khi sinh viên vẫn còn công nợ hóa đơn | Tính tổng `remaining_debt` của sinh viên; nếu `> 0` từ chối trả phòng | `400` |
 | 7 | BQL từ chối đơn đăng ký nhưng bỏ trống lý do | Validate bắt buộc `reject_reason` không rỗng khi `status === 'REJECTED'` | `400` |
 | 8 | Sinh viên cố truy cập API quản trị hoặc sửa ID xem dữ liệu SV khác | Middleware `requireRole` + kiểm tra `resource.studentId === req.user.studentId` | `403` |
-| 9 | Token hết hạn hoặc không hợp lệ | Middleware Access chặn và trả lỗi chuẩn | `401` |
+| 9 | Phiên hết hạn hoặc không hợp lệ | Máy chủ chặn và trả lỗi chuẩn | `401` |
 | 10 | Nhận chuyển khoản vượt số còn nợ | Giữ nguyên giao dịch để [đối soát](SEPAY.md), không tự trừ nợ | Chờ đối soát |
