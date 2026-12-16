@@ -55,11 +55,14 @@ export function Sidebar<T extends string>({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 className={`app-sidebar__item ${active ? 'app-sidebar__item--active' : ''}`}
                 onClick={() => onSelect(item.id)}
               >
-                {item.icon}
-                <span>{item.label}</span>
+                <span className="app-sidebar__item-icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="app-sidebar__item-label">{item.label}</span>
                 {item.badgeCount !== undefined && item.badgeCount > 0 && (
                   <span className="app-sidebar__badge">{item.badgeCount}</span>
                 )}

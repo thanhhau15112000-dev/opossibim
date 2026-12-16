@@ -1,0 +1,20 @@
+{
+  "name": "opossibim",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Opossibim Monorepo (frontend + admin + backend + shared)",
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev": "pnpm --filter @opossibim/shared build && concurrently -n api,client,admin -c cyan,green,magenta \"pnpm dev:api\" \"pnpm dev:client\" \"pnpm dev:admin\"",
+    "dev:api": "pnpm --filter backend dev",
+    "dev:client": "pnpm --filter frontend dev",
+    "dev:admin": "pnpm --filter admin dev",
+    "build": "pnpm --filter @opossibim/shared --filter frontend --filter admin build",
+    "build:all": "pnpm -r build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

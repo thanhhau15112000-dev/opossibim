@@ -41,6 +41,13 @@ export function AppShell<T extends string>({
 
   return (
     <div className="app-shell">
+      {mobileOpen && (
+        <div
+          className="app-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
       <Sidebar
         brandName={brandName}
         items={navItems}

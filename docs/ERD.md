@@ -1,0 +1,180 @@
+# ERD · 15 bảng quản lý nội trú
+
+Thiết kế đích. [Prisma hiện tại](../backend/prisma/schema.prisma) còn 10 bảng. Sơ đồ ghi các trường nghiệp vụ chính, khóa chính (PK), khóa ngoại (FK) và giá trị duy nhất (UK).
+
+```mermaid
+erDiagram
+    users ||--o| students : user_id
+    buildings ||--o{ rooms : building_id
+    rooms ||--o{ beds : room_id
+    students ||--o{ registrations : student_id
+    buildings ||--o{ registrations : building_id
+    users o|--o{ registrations : reviewed_by_id
+    registrations ||--o{ stays : registration_id
+    students ||--o{ stays : student_id
+    beds ||--o{ stays : bed_id
+    users ||--o{ utility_rates : created_by_id
+    rooms ||--o{ utility_readings : room_id
+    utility_rates ||--o{ utility_readings : rate_id
+    users ||--o{ utility_readings : recorded_by_id
+    students ||--o{ invoices : student_id
+    invoices ||--|{ invoice_items : invoice_id
+    stays ||--o{ invoice_items : stay_id
+    utility_readings o|--o{ invoice_items : reading_id
+    users o|--o{ bank_transactions : reviewed_by_id
+    invoices ||--o| payments : invoice_id
+    bank_transactions ||--o| payments : transaction_id
+    rooms ||--o{ maintenance_requests : room_id
+    users ||--o{ maintenance_requests : reporter_id
+    users o|--o{ maintenance_requests : assigned_technician_id
+    users ||--o{ notifications : user_id
+    users {
+        uuid id PK
+        string email UK
+        string password_hash
+        string full_name
+        string role
+        bool is_active
+    }
+    students {
+        uuid id PK
+        uuid user_id FK, UK
+        string student_code UK
+        string gender
+        string faculty
+    }
+    buildings {
+        uuid id PK
+        string code UK
+        string name
+        string gender_type
+        bool is_active
+    }
+    rooms {
+        uuid id PK
+        uuid building_id FK
+        string room_code
+        string room_type
+        int capacity
+        decimal monthly_price
+        bool maintenance
+    }
+    beds {
+        uuid id PK
+        uuid room_id FK
+        string bed_code
+        bool maintenance
+    }
+    registrations {
+        uuid id PK
+        uuid student_id FK
+        uuid building_id FK
+        string desired_room_type
+        string semester
+        string status
+        uuid reviewed_by_id FK "nullable"
+        datetime reviewed_at "nullable"
+        string reject_reason "nullable"
+    }
+    stays {
+        uuid id PK
+        uuid registration_id FK
+        uuid student_id FK
+        uuid bed_id FK
+        date check_in
+        date check_out "nullable"
+        decimal monthly_price
+        string status
+        string transfer_reason "nullable"
+        datetime handover_at "nullable"
+    }
+    utility_rates {
+        uuid id PK
+        date effective_from UK
+        decimal electric_price
+        decimal water_price
+        uuid created_by_id FK
+    }
+    utility_readings {
+        uuid id PK
+        uuid room_id FK
+        uuid rate_id FK
+        uuid recorded_by_id FK
+        date period_start
+        date period_end
+        decimal electric_old
+        decimal electric_new
+        decimal water_old
+        decimal water_new
+    }
+    invoices {
+        uuid id PK
+        uuid student_id FK
+        string invoice_code UK
+        date billing_month
+        date due_date
+        decimal total_amount
+        string status
+    }
+    invoice_items {
+        uuid id PK
+        uuid invoice_id FK
+        uuid stay_id FK
+        uuid reading_id FK "nullable"
+        string kind
+        date period_start
+        date period_end
+        int resident_days
+        int total_resident_days "nullable"
+        decimal amount
+    }
+    bank_transactions {
+        uuid id PK
+        string sepay_id UK
+        datetime received_at
+        string account_number
+        string description
+        decimal amount
+        string status
+        uuid reviewed_by_id FK "nullable"
+        datetime reviewed_at "nullable"
+        string review_note "nullable"
+    }
+    payments {
+        uuid id PK
+        uuid invoice_id FK, UK
+        uuid transaction_id FK, UK
+        datetime confirmed_at
+    }
+    maintenance_requests {
+        uuid id PK
+        uuid room_id FK
+        uuid reporter_id FK
+        uuid assigned_technician_id FK "nullable"
+        string title
+        string description
+        string status
+        string resolution_note "nullable"
+        datetime completed_at "nullable"
+    }
+    notifications {
+        uuid id PK
+        uuid user_id FK
+        string type
+        string message
+        string reference "nullable"
+        datetime created_at
+        datetime read_at "nullable"
+    }
+```
+
+## Ràng buộc khi triển khai
+
+- **Chỗ ở.** Mã phòng duy nhất trong tòa, mã giường duy nhất trong phòng. Số giường không vượt sức chứa. Giường đã có lịch sử không đổi phòng. Phòng hoặc giường bảo trì không nhận người mới.
+- **Lưu trú.** Đơn đã duyệt thuộc đúng sinh viên. Một đơn có thể có nhiều lần ở. Các khoảng ở của cùng sinh viên hoặc cùng giường không chồng nhau. Chuyển giường trong một giao dịch, giữ giá tại ngày nhận từng giường. Suy ra giường có người và phòng đầy từ các lần ở đang hiệu lực.
+- **Điện nước.** Một bảng giá chung cho mỗi ngày hiệu lực, giữ nguyên bản đã dùng. Các khoảng ghi của một phòng nối tiếp, không chồng nhau. Chốt khi hết tháng, đổi giá hoặc trả phòng. Chỉ số đầu bằng số cuối trước đó, số mới không giảm.
+- **Hóa đơn.** Duy nhất theo sinh viên và tháng. Mỗi dòng thuộc lần ở của đúng sinh viên. Dòng tiền phòng không gắn chỉ số. Dòng điện hoặc nước phải gắn đúng lần ghi của phòng. Không lặp cùng khoản, lần ở và khoảng tính. Tổng hóa đơn bằng tổng các dòng, lưu tiền theo đồng.
+- **Thu tiền.** Mỗi mã SePay lưu một lần. Hai khóa ngoại duy nhất của payments bảo đảm một giao dịch chỉ trả cho một hóa đơn và ngược lại. Số tiền lấy từ giao dịch phải bằng toàn bộ hóa đơn. Ghi khoản thu và chuyển UNPAID sang PAID cùng lúc.
+- **Sự cố.** Giữ phòng và người báo ban đầu khi sinh viên chuyển đi. Phiếu mới chưa cần người phụ trách. Khi hoàn thành phải có kết quả và thời điểm. Thông báo thuộc người nhận, tra nguồn theo loại và mã tham chiếu.
+
+[Quy trình](LUONG_NGHIEP_VU.md) · [Đối soát SePay](SEPAY.md)

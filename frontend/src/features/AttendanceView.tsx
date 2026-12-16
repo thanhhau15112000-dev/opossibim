@@ -1,101 +1,509 @@
-import { useState } from 'react';
-import { Calendar, Clock } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useMemo, useState } from 'react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
-  AttendanceToggle,
-  Avatar,
+  CheckCircle2,
+  Flame,
+  Plus,
+  UserCheck,
+  Wrench,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import {
   Badge,
   Button,
   Card,
-  DataTable,
-  type AttendanceStatus,
-  type TableColumn,
+  Input,
+  Modal,
+  SegmentedTabs,
+  Select,
+  type BadgeTone,
 } from '../components/ui';
-import { initialAttendance } from '../data/mockData';
-import type { AttendanceRecord } from '../types/student';
+import { localizeLabel } from '../i18n/localizeData';
+import type {
+  DormRoom,
+  MaintenancePriority,
+  MaintenanceStatus,
+  MaintenanceTicket,
+} from '../types/student';
 import './features.css';
 
-/**
- * Daily attendance sheet matching the reference Attendance screen.
- */
-export function AttendanceView() {
-  const { t } = useTranslation();
-  const [records, setRecords] = useState<AttendanceRecord[]>(initialAttendance);
-  const [saved, setSaved] = useState(false);
+export interface AttendanceViewProps {
+  tickets: MaintenanceTicket[];
+  rooms: DormRoom[];
+  onCreateTicket: (
+    ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
+  ) => void;
+  onAssignTicket: (id: string, technician: string, assignNote?: string) => void;
+  onCompleteTicket: (id: string, resolutionNote: string, repairCost?: number) => void;
+}
 
-  const updateStatus = (studentId: string, status: AttendanceStatus) => {
-    setSaved(false);
-    setRecords((prev) =>
-      prev.map((r) => (r.studentId === studentId ? { ...r, status } : r)),
+type StatusFilter = 'all' | 'new' | 'in_progress' | 'completed';
+
+const ticketToneMap: Record<MaintenanceStatus, BadgeTone> = {
+  new: 'danger',
+  assigned: 'info',
+  in_progress: 'warning',
+  completed: 'success',
+};
+
+const priorityToneMap: Record<MaintenancePriority, BadgeTone> = {
+  urgent: 'danger',
+  medium: 'warning',
+  low: 'neutral',
+};
+
+const TECHNICIANS = [
+  'Lê Văn Hùng (KTV Điện - Lạnh)',
+  'Trần Minh Tâm (KTV Điện - Nước)',
+  'Phạm Quang Vinh (KTV Nội thất)',
+];
+
+const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất'];
+
+export function AttendanceView({
+  tickets,
+  rooms,
+  onCreateTicket,
+  onAssignTicket,
+  onCompleteTicket,
+}: AttendanceViewProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'vi';
+  const [tbodyRef] = useAutoAnimate<HTMLTableSectionElement>({ duration: 220 });
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+  // Create Ticket Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [roomCode, setRoomCode] = useState('A-101');
+  const [reportedBy, setReportedBy] = useState('Nguyễn Minh Anh');
+  const [category, setCategory] = useState('Điện');
+  const [equipment, setEquipment] = useState('');
+  const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState<MaintenancePriority>('medium');
+
+  // Assign Technician Modal
+  const [assignTarget, setAssignTarget] = useState<MaintenanceTicket | null>(null);
+  const [selectedTech, setSelectedTech] = useState(TECHNICIANS[0]);
+  const [assignNote, setAssignNote] = useState('');
+
+  // Complete / Acceptance Modal
+  const [completeTarget, setCompleteTarget] = useState<MaintenanceTicket | null>(null);
+  const [resolutionNote, setResolutionNote] = useState('');
+  const [repairCost, setRepairCost] = useState('0');
+
+  const counts = useMemo(
+    () => ({
+      all: tickets.length,
+      new: tickets.filter((tk) => tk.status === 'new').length,
+      in_progress: tickets.filter(
+        (tk) => tk.status === 'in_progress' || tk.status === 'assigned',
+      ).length,
+      completed: tickets.filter((tk) => tk.status === 'completed').length,
+    }),
+    [tickets],
+  );
+
+  const visibleTickets = useMemo(() => {
+    return tickets.filter((tk) => {
+      if (statusFilter === 'all') return true;
+      if (statusFilter === 'in_progress') {
+        return tk.status === 'in_progress' || tk.status === 'assigned';
+      }
+      return tk.status === statusFilter;
+    });
+  }, [tickets, statusFilter]);
+
+  const roomOptions = useMemo(() => {
+    const codes = Array.from(
+      new Set(rooms.map((r) => r.roomCode.replace(/^Phòng\s+/i, '').trim())),
     );
+    return codes.map((code) => ({
+      value: code,
+      label: `${t('maintenance.fieldRoom')} ${code}`,
+    }));
+  }, [rooms, t]);
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!equipment.trim() || !description.trim()) return;
+    onCreateTicket({
+      roomCode: roomCode.trim(),
+      reportedBy: reportedBy.trim() || 'Ban quản lý KTX',
+      category,
+      equipment: equipment.trim(),
+      description: description.trim(),
+      priority,
+    });
+    toast.success(
+      t('maintenance.toastCreated', {
+        equipment: equipment.trim(),
+        room: roomCode.trim(),
+      }),
+    );
+    setEquipment('');
+    setDescription('');
+    setPriority('medium');
+    setCreateOpen(false);
   };
 
-  const markAllPresent = () => {
-    setSaved(false);
-    setRecords((prev) => prev.map((r) => ({ ...r, status: 'present' })));
+  const handleAssignSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignTarget) return;
+    onAssignTicket(assignTarget.id, selectedTech, assignNote.trim());
+    toast.success(
+      t('maintenance.toastAssigned', {
+        code: assignTarget.ticketCode,
+        tech: selectedTech,
+      }),
+    );
+    setAssignNote('');
+    setAssignTarget(null);
   };
 
-  const columns: TableColumn<AttendanceRecord>[] = [
-    {
-      key: 'student',
-      header: t('attendance.colStudent'),
-      render: (r) => (
-        <div className="stack-row">
-          <Avatar name={r.studentName} />
-          <span className="cell-primary">{r.studentName}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'className',
-      header: t('attendance.colClass'),
-      render: (r) => <span className="cell-sub">{r.className}</span>,
-    },
-    {
-      key: 'checkInTime',
-      header: t('attendance.colCheckIn'),
-      render: (r) => (
-        <span className="stack-row" style={{ gap: 6, color: 'var(--color-text-secondary)' }}>
-          <Clock size={14} />
-          <span className="tabular-nums">{r.checkInTime}</span>
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: t('attendance.colStatus'),
-      render: (r) => (
-        <AttendanceToggle
-          value={r.status}
-          onChange={(next) => updateStatus(r.studentId, next)}
-        />
-      ),
-    },
-  ];
+  const handleCompleteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!completeTarget || !resolutionNote.trim()) return;
+    const costNum = Math.max(0, Number(repairCost) || 0);
+    onCompleteTicket(completeTarget.id, resolutionNote.trim(), costNum);
+    toast.success(
+      t('maintenance.toastCompleted', { code: completeTarget.ticketCode }),
+    );
+    setResolutionNote('');
+    setRepairCost('0');
+    setCompleteTarget(null);
+  };
 
   return (
     <>
-      <Card className="toolbar-card">
-        <div className="stack-row" style={{ gap: 8 }}>
-          <Calendar size={18} color="var(--color-text-secondary)" />
-          <span className="cell-primary">{t('attendance.todayLabel')}</span>
-          {saved && <Badge tone="success">{t('common.saved')}</Badge>}
-        </div>
+      <div className="section-head section-head--flush room-toolbar">
+        <SegmentedTabs
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: `${t('rooms.all')} (${counts.all})` },
+            {
+              value: 'new',
+              label: `${t('maintenanceStatus.new')} (${counts.new})`,
+            },
+            {
+              value: 'in_progress',
+              label: `${t('maintenanceStatus.in_progress')} (${counts.in_progress})`,
+            },
+            {
+              value: 'completed',
+              label: `${t('maintenanceStatus.completed')} (${counts.completed})`,
+            },
+          ]}
+        />
 
-        <div className="toolbar-actions">
-          <Button variant="secondary" onClick={markAllPresent}>
-            {t('attendance.markAllPresent')}
-          </Button>
-          <Button onClick={() => setSaved(true)}>{t('attendance.saveAttendance')}</Button>
+        <Button icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
+          {t('maintenance.createTicket')}
+        </Button>
+      </div>
+
+      <Card className="ui-table-card">
+        <div className="ui-table-scroll">
+          <table className="ui-table ui-table--title">
+            <thead>
+              <tr>
+                <th>{t('maintenance.colTicket')}</th>
+                <th>{t('maintenance.colEquipment')}</th>
+                <th>{t('maintenance.colTechnician')}</th>
+                <th>{t('maintenance.colStatus')}</th>
+                <th style={{ textAlign: 'right' }}>{t('maintenance.colAction')}</th>
+              </tr>
+            </thead>
+            <tbody ref={tbodyRef}>
+              {visibleTickets.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: 36 }}>
+                    <span className="cell-sub">{t('common.empty')}</span>
+                  </td>
+                </tr>
+              ) : (
+                visibleTickets.map((tk) => {
+                  const prio: MaintenancePriority = tk.priority ?? 'medium';
+                  return (
+                    <tr key={tk.id}>
+                      <td>
+                        <div className="stack-col" style={{ gap: 5 }}>
+                          <div className="reg-pref-top">
+                            <span className="cell-primary tabular-nums">
+                              {tk.ticketCode}
+                            </span>
+                            <Badge tone={priorityToneMap[prio]} variant="chip">
+                              {prio === 'urgent' && <Flame size={11} />}
+                              {t(`maintenancePriority.${prio}`)}
+                            </Badge>
+                          </div>
+                          <span className="cell-sub tabular-nums">
+                            {t('maintenance.fieldRoom')} {tk.roomCode} • {tk.createdAt}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="stack-col" style={{ gap: 4 }}>
+                          <div className="reg-pref-top">
+                            <span className="cell-primary">
+                              {localizeLabel(tk.equipment, lang)}
+                            </span>
+                            {tk.category && (
+                              <span className="amenity-tag">
+                                {localizeLabel(tk.category, lang)}
+                              </span>
+                            )}
+                          </div>
+                          <span className="cell-sub">
+                            {localizeLabel(tk.description, lang)}
+                          </span>
+                          {tk.assignNote && tk.status !== 'completed' && (
+                            <span className="maint-note maint-note--assign">
+                              {t('maintenance.assignNotePrefix')}:{' '}
+                              {localizeLabel(tk.assignNote, lang)}
+                            </span>
+                          )}
+                          {tk.resolutionNote && (
+                            <span className="maint-note maint-note--done">
+                              <CheckCircle2 size={12} />
+                              <span>
+                                {t('maintenance.resultPrefix')}:{' '}
+                                {localizeLabel(tk.resolutionNote, lang)}
+                                {tk.repairCost
+                                  ? ` (${tk.repairCost.toLocaleString('vi-VN')}đ)`
+                                  : ''}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="cell-sub">
+                          {tk.technician
+                            ? localizeLabel(tk.technician, lang)
+                            : t('maintenance.unassigned')}
+                        </span>
+                      </td>
+
+                      <td>
+                        <Badge tone={ticketToneMap[tk.status]}>
+                          <span
+                            className={`status-dot status-dot--${ticketToneMap[tk.status]}`}
+                          />
+                          {t(`maintenanceStatus.${tk.status}`)}
+                        </Badge>
+                      </td>
+
+                      <td style={{ textAlign: 'right' }}>
+                        {tk.status === 'completed' ? (
+                          <span className="cell-sub">—</span>
+                        ) : tk.status === 'new' ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            icon={<UserCheck size={14} />}
+                            onClick={() => {
+                              setSelectedTech(TECHNICIANS[0]);
+                              setAssignNote('');
+                              setAssignTarget(tk);
+                            }}
+                          >
+                            {t('maintenance.assignBtn')}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            icon={<Wrench size={14} />}
+                            onClick={() => {
+                              setResolutionNote('');
+                              setRepairCost('0');
+                              setCompleteTarget(tk);
+                            }}
+                          >
+                            {t('maintenance.completeBtn')}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
 
-      <DataTable
-        columns={columns}
-        rows={records}
-        getRowKey={(r) => r.studentId}
-        headerStyle="title"
-      />
+      {/* Modal: Assign Technician */}
+      <Modal
+        open={Boolean(assignTarget)}
+        title={
+          assignTarget
+            ? `${t('maintenance.assignModalTitle')} — ${assignTarget.ticketCode}`
+            : ''
+        }
+        onClose={() => setAssignTarget(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setAssignTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              form="assign-tech-form"
+              icon={<UserCheck size={14} />}
+            >
+              {t('maintenance.confirmAssignBtn')}
+            </Button>
+          </>
+        }
+      >
+        <form id="assign-tech-form" className="form-grid" onSubmit={handleAssignSubmit}>
+          <Select
+            id="assign-tech-select"
+            label={t('maintenance.colTechnician')}
+            value={selectedTech}
+            onChange={(e) => setSelectedTech(e.target.value)}
+            options={TECHNICIANS.map((tech) => ({
+              value: tech,
+              label: localizeLabel(tech, lang),
+            }))}
+          />
+          <Input
+            id="assign-tech-note"
+            label={t('maintenance.fieldAssignNote')}
+            placeholder={t('maintenance.fieldAssignNotePlaceholder')}
+            value={assignNote}
+            onChange={(e) => setAssignNote(e.target.value)}
+          />
+        </form>
+      </Modal>
+
+      {/* Modal: Complete / Acceptance */}
+      <Modal
+        open={Boolean(completeTarget)}
+        title={
+          completeTarget
+            ? `${t('maintenance.completeModalTitle')} — ${completeTarget.ticketCode}`
+            : ''
+        }
+        onClose={() => setCompleteTarget(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCompleteTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              form="complete-ticket-form"
+              icon={<CheckCircle2 size={14} />}
+            >
+              {t('maintenance.confirmCompleteBtn')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="complete-ticket-form"
+          className="form-grid"
+          onSubmit={handleCompleteSubmit}
+        >
+          <Input
+            id="complete-result"
+            label={t('maintenance.fieldResolution')}
+            placeholder={t('maintenance.fieldResolutionPlaceholder')}
+            value={resolutionNote}
+            onChange={(e) => setResolutionNote(e.target.value)}
+            required
+          />
+          <Input
+            id="complete-cost"
+            type="number"
+            min={0}
+            step={10000}
+            label={t('maintenance.fieldRepairCost')}
+            value={repairCost}
+            onChange={(e) => setRepairCost(e.target.value)}
+          />
+        </form>
+      </Modal>
+
+      {/* Modal: Create Ticket */}
+      <Modal
+        open={createOpen}
+        title={t('maintenance.modalCreateTitle')}
+        onClose={() => setCreateOpen(false)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="create-ticket-form">
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-ticket-form" className="form-grid" onSubmit={handleCreateSubmit}>
+          <div className="settings-grid-2">
+            <Select
+              id="tk-room"
+              label={t('maintenance.fieldRoom')}
+              value={roomCode}
+              onChange={(e) => setRoomCode(e.target.value)}
+              options={roomOptions}
+            />
+            <Select
+              id="tk-category"
+              label={t('maintenance.fieldCategory')}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              options={EQUIPMENT_CATEGORIES.map((c) => ({
+                value: c,
+                label: localizeLabel(c, lang),
+              }))}
+            />
+          </div>
+          <div className="settings-grid-2">
+            <Input
+              id="tk-reporter"
+              label={t('maintenance.fieldReporter')}
+              value={reportedBy}
+              onChange={(e) => setReportedBy(e.target.value)}
+              required
+            />
+            <Select
+              id="tk-priority"
+              label={t('maintenance.fieldPriority')}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as MaintenancePriority)}
+              options={[
+                { value: 'urgent', label: t('maintenancePriority.urgent') },
+                { value: 'medium', label: t('maintenancePriority.medium') },
+                { value: 'low', label: t('maintenancePriority.low') },
+              ]}
+            />
+          </div>
+          <Input
+            id="tk-equipment"
+            label={t('maintenance.fieldEquipment')}
+            placeholder={t('maintenance.fieldEquipmentPlaceholder')}
+            value={equipment}
+            onChange={(e) => setEquipment(e.target.value)}
+            required
+          />
+          <Input
+            id="tk-desc"
+            label={t('maintenance.fieldDescription')}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            required
+          />
+        </form>
+      </Modal>
     </>
   );
 }

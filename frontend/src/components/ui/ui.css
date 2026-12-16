@@ -3,26 +3,31 @@
 .ui-card {
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition-smooth);
 }
 
 .ui-card--accent-success,
 .ui-card--accent-warning,
 .ui-card--accent-danger {
-  border: none;
+  border: 1px solid var(--color-border-default);
+  border-left-width: 4px;
 }
 
 .ui-card--accent-success {
-  background: linear-gradient(135deg, var(--color-wash-success) 0%, var(--color-bg-surface) 72%);
+  border-left-color: var(--color-status-success-text);
+  background: linear-gradient(135deg, var(--color-wash-success) 0%, var(--color-bg-surface) 64%);
 }
 
 .ui-card--accent-warning {
-  background: linear-gradient(135deg, var(--color-wash-warning) 0%, var(--color-bg-surface) 72%);
+  border-left-color: var(--color-status-warning-text);
+  background: linear-gradient(135deg, var(--color-wash-warning) 0%, var(--color-bg-surface) 64%);
 }
 
 .ui-card--accent-danger {
-  background: linear-gradient(135deg, var(--color-wash-danger) 0%, var(--color-bg-surface) 72%);
+  border-left-color: var(--color-status-danger-text);
+  background: linear-gradient(135deg, var(--color-wash-danger) 0%, var(--color-bg-surface) 64%);
 }
 
 .ui-card--accent-success .ui-stat-card__label {
@@ -49,8 +54,13 @@
   border-radius: var(--radius-sm);
   font-weight: 500;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: var(--transition-smooth);
   white-space: nowrap;
+}
+
+.ui-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ui-btn:disabled {
@@ -125,10 +135,14 @@
 /* Badge */
 .ui-badge {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
 }
@@ -232,12 +246,13 @@
   color: var(--color-text-primary);
   font-size: 14px;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: var(--transition-smooth);
 }
 
 .ui-input:focus,
 .ui-select:focus {
   border-color: var(--color-brand-primary);
+  box-shadow: var(--focus-ring);
 }
 
 .ui-input:disabled {
@@ -265,12 +280,36 @@
   height: 38px;
   padding: 0 14px 0 38px;
   border-radius: var(--radius-full);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border-default);
   background: var(--color-bg-subtle);
   color: var(--color-text-primary);
   font-size: 14px;
   outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: var(--transition-smooth);
+}
+
+.ui-search--with-shortcut .ui-search__input {
+  padding-right: 66px;
+}
+
+.ui-search__kbd {
+  position: absolute;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: var(--shadow-xs);
 }
 
 .ui-search__input::placeholder {
@@ -279,7 +318,8 @@
 
 .ui-search__input:focus {
   background: var(--color-bg-surface);
-  border-color: var(--color-border-default);
+  border-color: var(--color-brand-primary);
+  box-shadow: var(--focus-ring);
 }
 
 .ui-search--bordered .ui-search__input {
@@ -497,12 +537,24 @@
 
 .ui-modal {
   width: 100%;
-  max-width: 480px;
+  max-width: 500px;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-popover);
   overflow: hidden;
+  animation: ui-modal-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ui-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .ui-modal__header {
