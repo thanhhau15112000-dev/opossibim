@@ -9,20 +9,28 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { USER_ROLES } from '@opossibim/shared';
 import { toast } from 'sonner';
+import { useAuth } from '../context/authHelpers';
 import { Avatar, Badge, Button, Card, Input } from '../components/ui';
 import { ELECTRIC_UNIT_PRICE, WATER_UNIT_PRICE } from '../data/mockData';
 import './features.css';
 
 export function SettingsView() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === USER_ROLES.ADMIN;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const nameParts = (user?.fullName ?? 'Nguyễn Minh Quân').trim().split(/\s+/);
+  const initialLast = nameParts[0] ?? 'Nguyễn';
+  const initialFirst = nameParts.slice(1).join(' ') || 'Minh Quân';
+
   // Profile state
-  const [firstName, setFirstName] = useState('Minh Quân');
-  const [lastName, setLastName] = useState('Nguyễn');
-  const [phone, setPhone] = useState('0908 112 233');
-  const [email, setEmail] = useState('bql.ktx@opossibim.edu.vn');
+  const [firstName, setFirstName] = useState(initialFirst);
+  const [lastName, setLastName] = useState(initialLast);
+  const [phone, setPhone] = useState(user?.phone ?? '0908 112 233');
+  const [email, setEmail] = useState(user?.email ?? 'bql.ktx@opossibim.edu.vn');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
   const [profileSaved, setProfileSaved] = useState(false);
@@ -206,7 +214,13 @@ export function SettingsView() {
             <Input
               id="acc-role"
               label={t('settings.role')}
-              value={t('settings.roleValue')}
+              value={
+                isAdmin
+                  ? t('settings.roleValue')
+                  : user?.role === USER_ROLES.TECHNICIAN
+                    ? t('auth.roleTech')
+                    : t('auth.roleStudent')
+              }
               disabled
             />
 
@@ -299,9 +313,10 @@ export function SettingsView() {
         </Card>
       </div>
 
-      {/* Right Column: Dorm Operations & Utility Pricing Config */}
-      <div className="settings-col">
-        <Card className="settings-card-full">
+      {/* Right Column: Dorm Operations (ADMIN only) */}
+      {isAdmin && (
+        <div className="settings-col">
+          <Card className="settings-card-full">
           <div className="section-head section-head--flush">
             <div className="stack-row" style={{ gap: 8 }}>
               <SlidersHorizontal size={18} className="settings-head-icon" />
@@ -402,7 +417,8 @@ export function SettingsView() {
             </div>
           </form>
         </Card>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

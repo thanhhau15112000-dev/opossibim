@@ -49,7 +49,23 @@ export function errorHandler(
     return res.status(400).json(payload);
   }
 
-  // 3. Prisma known request errors
+  // 3. Prisma database unavailable / initialization error
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    logger.error('Database Connection Error', {
+      method: req.method,
+      path: req.originalUrl,
+      error: err.message,
+    });
+    const payload: ApiErrorResponse = {
+      success: false,
+      message:
+        'Chưa kết nối được PostgreSQL (cổng 5432). Hãy bật Docker Desktop và chạy: docker compose up -d, db:push, db:seed',
+      code: 'DATABASE_UNAVAILABLE',
+    };
+    return res.status(503).json(payload);
+  }
+
+  // 4. Prisma known request errors
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
       const target = Array.isArray(err.meta?.target)

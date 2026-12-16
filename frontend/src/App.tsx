@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BedDouble,
   Bell,
   ClipboardList,
+  Home,
   LayoutGrid,
   Settings,
   Users,
@@ -10,9 +11,27 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Toaster } from 'sonner';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import {
+  API_ENDPOINTS,
+  USER_ROLES,
+  type ApiResponse,
+  type UserRole,
+} from '@opossibim/shared';
+import { Toaster, toast } from 'sonner';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import type { NavItem } from './components/layout/Sidebar';
+import { ConnectionErrorBanner } from './components/ui';
+import { AuthProvider } from './context/AuthContext';
+import { getDefaultRouteForRole, useAuth } from './context/authHelpers';
 import {
   initialInvoices,
   initialMaintenance,
@@ -24,12 +43,15 @@ import {
 import { AttendanceView } from './features/AttendanceView';
 import { ClassesView } from './features/ClassesView';
 import { DashboardView } from './features/DashboardView';
+import { LoginPage } from './features/LoginPage';
 import { NoticesView } from './features/NoticesView';
 import { RegistrationsView } from './features/RegistrationsView';
 import { SettingsView } from './features/SettingsView';
+import { StudentPortalView } from './features/StudentPortalView';
 import { StudentsView } from './features/StudentsView';
 import { TuitionView } from './features/TuitionView';
 import { useTheme } from './hooks/useTheme';
+import { apiClient } from './lib/api';
 import type {
   DormInvoice,
   DormRegistration,
@@ -40,10 +62,55 @@ import type {
   Resident,
 } from './types/student';
 
-export function App() {
+interface BackendRoomDto {
+  id: string;
+  buildingCode: string;
+  buildingName: string;
+  roomCode: string;
+  roomType: string;
+  capacity: number;
+  monthlyPrice: number;
+  status: 'AVAILABLE' | 'FULL' | 'MAINTENANCE';
+  occupiedBeds: number;
+  occupants: { fullName: string }[];
+}
+
+function mapBackendRoomToDormRoom(item: BackendRoomDto): DormRoom {
+  const statusMap: Record<BackendRoomDto['status'], DormRoom['status']> = {
+    AVAILABLE: 'available',
+    FULL: 'full',
+    MAINTENANCE: 'maintenance',
+  };
+  const roomTypeLabel =
+    item.roomType === 'SERVICE_2'
+      ? 'PHÒNG 2 GIƯỜNG • DỊCH VỤ'
+      : item.roomType === 'STANDARD_6' || item.roomType === 'STANDARD_8'
+        ? 'PHÒNG 4 GIƯỜNG • MÁY LẠNH'
+        : 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN';
+
+  return {
+    id: item.id,
+    building: `Tòa ${item.buildingCode}`,
+    roomCode: item.roomCode.startsWith('Phòng')
+      ? item.roomCode
+      : `Phòng ${item.roomCode}`,
+    roomType: roomTypeLabel,
+    monthlyPrice: item.monthlyPrice,
+    amenities: ['Giường tầng', 'Wi-Fi'],
+    status: statusMap[item.status],
+    capacity: item.capacity,
+    occupied: item.occupiedBeds,
+    occupants: item.occupants.map((o) => o.fullName),
+  };
+}
+
+function AuthenticatedWorkspace() {
   const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
-  const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
+  const { user, isOfflineDemo, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [searchValue, setSearchValue] = useState('');
   const [residents, setResidents] = useState<Resident[]>(initialResidents);
   const [rooms, setRooms] = useState<DormRoom[]>(initialRooms);
@@ -52,6 +119,46 @@ export function App() {
   const [invoices, setInvoices] = useState<DormInvoice[]>(initialInvoices);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>(initialMaintenance);
   const [notices, setNotices] = useState<NoticeItem[]>(initialNotices);
+  const [apiWarning, setApiWarning] = useState<string | null>(null);
+
+  const loadRoomsFromApi = useCallback(async () => {
+    if (!user || isOfflineDemo) {
+      return;
+    }
+    try {
+      const res = await apiClient.get<ApiResponse<BackendRoomDto[]>>(
+        API_ENDPOINTS.ROOMS,
+      );
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        setRooms(res.data.map(mapBackendRoomToDormRoom));
+      }
+      setApiWarning(null);
+    } catch {
+      setApiWarning(t('auth.apiOfflineFallbackMsg'));
+    }
+  }, [user, isOfflineDemo, t]);
+
+  useEffect(() => {
+    if (!user || isOfflineDemo) return;
+    let cancelled = false;
+    apiClient
+      .get<ApiResponse<BackendRoomDto[]>>(API_ENDPOINTS.ROOMS)
+      .then((res) => {
+        if (cancelled) return;
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          setRooms(res.data.map(mapBackendRoomToDormRoom));
+        }
+        setApiWarning(null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setApiWarning(t('auth.apiOfflineFallbackMsg'));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isOfflineDemo, t]);
 
   const unreadNoticeCount = notices.filter((n) => !n.read).length;
   const pendingRegCount = registrations.filter((r) => r.status === 'pending').length;
@@ -61,7 +168,7 @@ export function App() {
       {
         id: String(Date.now()),
         title,
-        date: '12/12/2026',
+        date: '16/12/2026',
         body,
         tags: [tag],
         read: false,
@@ -70,41 +177,107 @@ export function App() {
     ]);
   };
 
-  const navItems: NavItem<NavSection>[] = [
-    { id: 'dashboard', label: t('nav.dashboard'), icon: <LayoutGrid size={18} /> },
-    { id: 'residents', label: t('nav.residents'), icon: <Users size={18} /> },
-    { id: 'rooms', label: t('nav.rooms'), icon: <BedDouble size={18} /> },
-    {
-      id: 'registrations',
-      label: t('nav.registrations'),
-      icon: <ClipboardList size={18} />,
-      badgeCount: pendingRegCount,
-    },
-    { id: 'billing', label: t('nav.billing'), icon: <Wallet size={18} /> },
-    { id: 'maintenance', label: t('nav.maintenance'), icon: <Wrench size={18} /> },
-    {
-      id: 'notices',
-      label: t('nav.notices'),
-      icon: <Bell size={18} />,
-      badgeCount: unreadNoticeCount,
-    },
-    { id: 'settings', label: t('nav.settings'), icon: <Settings size={18} /> },
-  ];
+  // Role-based route prefix & Sidebar menu
+  const rolePrefix =
+    user?.role === USER_ROLES.TECHNICIAN
+      ? '/technician'
+      : user?.role === USER_ROLES.STUDENT
+        ? '/student'
+        : '/admin';
 
-  const pageTitleMap: Record<NavSection, string> = {
-    dashboard: t('nav.dashboard'),
-    residents: t('nav.residents'),
-    rooms: t('nav.rooms'),
-    registrations: t('nav.registrations'),
-    billing: t('nav.billing'),
-    maintenance: t('nav.maintenance'),
-    notices: t('nav.notices'),
-    settings: t('nav.settings'),
+  const navItems = useMemo<NavItem<string>[]>(() => {
+    if (user?.role === USER_ROLES.TECHNICIAN) {
+      return [
+        {
+          id: '/technician/maintenance',
+          label: t('nav.maintenance'),
+          icon: <Wrench size={18} />,
+        },
+        {
+          id: '/technician/notices',
+          label: t('nav.notices'),
+          icon: <Bell size={18} />,
+          badgeCount: unreadNoticeCount,
+        },
+        {
+          id: '/technician/settings',
+          label: t('nav.settings'),
+          icon: <Settings size={18} />,
+        },
+      ];
+    }
+
+    if (user?.role === USER_ROLES.STUDENT) {
+      return [
+        {
+          id: '/student/portal',
+          label: t('studentPortal.navTitle'),
+          icon: <Home size={18} />,
+        },
+        {
+          id: '/student/maintenance',
+          label: t('nav.maintenance'),
+          icon: <Wrench size={18} />,
+        },
+        {
+          id: '/student/notices',
+          label: t('nav.notices'),
+          icon: <Bell size={18} />,
+          badgeCount: unreadNoticeCount,
+        },
+        {
+          id: '/student/settings',
+          label: t('nav.settings'),
+          icon: <Settings size={18} />,
+        },
+      ];
+    }
+
+    return [
+      { id: '/admin/dashboard', label: t('nav.dashboard'), icon: <LayoutGrid size={18} /> },
+      { id: '/admin/residents', label: t('nav.residents'), icon: <Users size={18} /> },
+      { id: '/admin/rooms', label: t('nav.rooms'), icon: <BedDouble size={18} /> },
+      {
+        id: '/admin/registrations',
+        label: t('nav.registrations'),
+        icon: <ClipboardList size={18} />,
+        badgeCount: pendingRegCount,
+      },
+      { id: '/admin/billing', label: t('nav.billing'), icon: <Wallet size={18} /> },
+      { id: '/admin/maintenance', label: t('nav.maintenance'), icon: <Wrench size={18} /> },
+      {
+        id: '/admin/notices',
+        label: t('nav.notices'),
+        icon: <Bell size={18} />,
+        badgeCount: unreadNoticeCount,
+      },
+      { id: '/admin/settings', label: t('nav.settings'), icon: <Settings size={18} /> },
+    ];
+  }, [user?.role, t, pendingRegCount, unreadNoticeCount]);
+
+  const activeNav = location.pathname;
+  const pageTitle =
+    navItems.find((item) => item.id === activeNav)?.label ?? t('nav.dashboard');
+
+  const roleDisplayMap: Record<UserRole, string> = {
+    ADMIN: t('common.adminRole'),
+    TECHNICIAN: t('auth.roleTech'),
+    STUDENT: t('auth.roleStudent'),
   };
 
+  const handleNavigateSection = (section: NavSection) => {
+    navigate(`${rolePrefix}/${section}`);
+  };
+
+  const handleSignOut = () => {
+    logout();
+    toast.info(t('auth.loggedOutToast'));
+    navigate('/login', { replace: true });
+  };
+
+  // Domain state handlers
   const handleAddResident = (newResident: Omit<Resident, 'id'>) => {
     setResidents((prev) => [{ ...newResident, id: String(Date.now()) }, ...prev]);
-    // Also sync room occupancy if room matches
     setRooms((prev) =>
       prev.map((r) => {
         if (!r.roomCode.includes(newResident.roomCode) || r.occupied >= r.capacity) {
@@ -188,7 +361,6 @@ export function App() {
   ) => {
     const targetRoom = rooms.find((r) => r.id === roomId);
     if (!targetRoom || targetRoom.occupied >= targetRoom.capacity) return;
-
     setRooms((prev) =>
       prev.map((r) => {
         if (r.id !== roomId) return r;
@@ -201,7 +373,6 @@ export function App() {
         };
       }),
     );
-
     pushSystemNotice(
       `Xếp giường thành công — ${targetRoom.roomCode} (${bedCode})`,
       `Sinh viên ${studentName} đã được xếp vào ${targetRoom.building} • ${targetRoom.roomCode} (${bedCode}).`,
@@ -226,7 +397,12 @@ export function App() {
 
   const handleUpdateRoom = (
     roomId: string,
-    patch: Partial<Pick<DormRoom, 'building' | 'roomCode' | 'roomType' | 'monthlyPrice' | 'capacity' | 'amenities'>>,
+    patch: Partial<
+      Pick<
+        DormRoom,
+        'building' | 'roomCode' | 'roomType' | 'monthlyPrice' | 'capacity' | 'amenities'
+      >
+    >,
   ) => {
     setRooms((prev) =>
       prev.map((r) => {
@@ -256,11 +432,10 @@ export function App() {
       prev.map((r) => {
         if (r.id === fromRoomId) {
           const nextOccupants = r.occupants.filter((name) => name !== occupantName);
-          const nextOccupied = Math.max(0, nextOccupants.length);
           return {
             ...r,
             occupants: nextOccupants,
-            occupied: nextOccupied,
+            occupied: nextOccupants.length,
             status: r.status === 'maintenance' ? 'maintenance' : 'available',
           };
         }
@@ -277,7 +452,6 @@ export function App() {
         return r;
       }),
     );
-
     pushSystemNotice(
       `Chuyển giường — ${occupantName}`,
       `Đã chuyển từ ${fromRoom.roomCode} sang ${toRoom.roomCode}.`,
@@ -291,22 +465,19 @@ export function App() {
       prev.map((r) => {
         if (r.id !== roomId) return r;
         const nextOccupants = r.occupants.filter((name) => name !== occupantName);
-        const nextOccupied = Math.max(0, nextOccupants.length);
         return {
           ...r,
           occupants: nextOccupants,
-          occupied: nextOccupied,
+          occupied: nextOccupants.length,
           status: r.status === 'maintenance' ? 'maintenance' : 'available',
         };
       }),
     );
-
     setResidents((prev) =>
       prev.map((res) =>
         res.name === occupantName ? { ...res, stayStatus: 'checked_out' } : res,
       ),
     );
-
     if (targetRoom) {
       pushSystemNotice(
         `Trả phòng — ${occupantName}`,
@@ -326,7 +497,6 @@ export function App() {
         r.id === id ? { ...r, status: 'approved', rejectReason: undefined } : r,
       ),
     );
-
     if (target && assignment) {
       const assignedRoom = rooms.find((r) => r.id === assignment.roomId);
       if (assignedRoom && assignedRoom.occupied < assignedRoom.capacity) {
@@ -342,7 +512,6 @@ export function App() {
             };
           }),
         );
-
         setResidents((prev) => {
           if (prev.some((res) => res.studentCode === target.studentCode)) return prev;
           return [
@@ -360,7 +529,6 @@ export function App() {
             ...prev,
           ];
         });
-
         pushSystemNotice(
           `Đã duyệt & xếp phòng — ${target.studentName}`,
           `${target.studentCode} đã được duyệt vào ${assignedRoom.building} • ${assignedRoom.roomCode} (${assignment.bedCode}).`,
@@ -369,7 +537,6 @@ export function App() {
         return;
       }
     }
-
     if (target) {
       pushSystemNotice(
         `Đã duyệt đơn nội trú — ${target.studentName}`,
@@ -379,10 +546,7 @@ export function App() {
     }
   };
 
-  const handleUndoRegistrationDecision = (
-    id: string,
-    assignedRoomId?: string,
-  ) => {
+  const handleUndoRegistrationDecision = (id: string, assignedRoomId?: string) => {
     const target = registrations.find((r) => r.id === id);
     setRegistrations((prev) =>
       prev.map((r) =>
@@ -444,35 +608,22 @@ export function App() {
   const handleRecordInvoicePayment = (id: string, amount: number) => {
     const target = invoices.find((inv) => inv.id === id);
     if (!target || amount <= 0) return;
-
     setInvoices((prev) =>
       prev.map((inv) => {
         if (inv.id !== id) return inv;
         const nextPaid = Math.min(inv.totalAmount, inv.paidAmount + amount);
         const nextStatus =
-          nextPaid >= inv.totalAmount
-            ? 'paid'
-            : nextPaid > 0
-              ? 'partial'
-              : 'unpaid';
+          nextPaid >= inv.totalAmount ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid';
         return { ...inv, paidAmount: nextPaid, status: nextStatus };
       }),
     );
-
-    if (target.paidAmount + amount >= target.totalAmount) {
-      setResidents((prev) =>
-        prev.map((res) =>
-          res.name === target.studentName ? { ...res, feeStatus: 'paid' } : res,
-        ),
-      );
-    }
   };
 
   const handleSendDebtReminder = (invoice: DormInvoice) => {
     const remaining = Math.max(0, invoice.totalAmount - invoice.paidAmount);
     pushSystemNotice(
       `Nhắc thanh toán hóa đơn ${invoice.invoiceCode}`,
-      `Sinh viên ${invoice.studentName} (Phòng ${invoice.roomCode}) còn công nợ ${remaining.toLocaleString('vi-VN')}đ cho kỳ ${invoice.period}. Hạn thanh toán: ${invoice.dueDate}.`,
+      `Sinh viên ${invoice.studentName} (Phòng ${invoice.roomCode}) còn công nợ ${remaining.toLocaleString('vi-VN')}đ kỳ ${invoice.period}.`,
       'Nhắc nợ',
     );
   };
@@ -486,7 +637,7 @@ export function App() {
         ...ticket,
         id: String(Date.now()),
         ticketCode: nextCode,
-        createdAt: '12/12/2026',
+        createdAt: '16/12/2026',
         status: 'new',
       },
       ...prev,
@@ -553,7 +704,7 @@ export function App() {
       {
         id: String(Date.now()),
         title,
-        date: '13/12/2026',
+        date: '16/12/2026',
         body,
         tags,
         read: false,
@@ -562,91 +713,267 @@ export function App() {
     ]);
   };
 
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
   return (
     <AppShell
       brandName={t('common.brand')}
       navItems={navItems}
       activeNav={activeNav}
-      onSelectNav={setActiveNav}
-      pageTitle={pageTitleMap[activeNav]}
+      onSelectNav={(path) => navigate(path)}
+      pageTitle={pageTitle}
       searchValue={searchValue}
       onSearchChange={setSearchValue}
       theme={theme}
       onToggleTheme={toggleTheme}
-      user={{ name: t('common.adminName'), role: t('common.adminRole') }}
+      user={{
+        name: user.fullName,
+        role: roleDisplayMap[user.role],
+      }}
+      onSignOut={handleSignOut}
     >
-      {activeNav === 'dashboard' && (
-        <DashboardView
-          rooms={rooms}
-          registrations={registrations}
-          invoices={invoices}
-          tickets={tickets}
-          onNavigate={setActiveNav}
-          onQuickApprove={handleApproveRegistration}
+      {apiWarning && (
+        <ConnectionErrorBanner
+          title={t('auth.apiOfflineTitle')}
+          message={apiWarning}
+          retryLabel={t('auth.retryBtn')}
+          onRetry={() => void loadRoomsFromApi()}
         />
       )}
-      {activeNav === 'residents' && (
-        <StudentsView
-          residents={residents}
-          rooms={rooms}
-          invoices={invoices}
-          globalSearch={searchValue}
-          onAddResident={handleAddResident}
-          onTransferResident={handleTransferResident}
-          onCollectFee={handleCollectResidentFee}
-          onCheckoutResident={handleCheckoutResident}
+
+      <Routes>
+        {/* ADMIN Routes */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <DashboardView
+                rooms={rooms}
+                registrations={registrations}
+                invoices={invoices}
+                tickets={tickets}
+                onNavigate={handleNavigateSection}
+                onQuickApprove={handleApproveRegistration}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'rooms' && (
-        <ClassesView
-          rooms={rooms}
-          residents={residents}
-          registrations={registrations}
-          onAddRoom={handleAddRoom}
-          onAssignStudent={handleAssignStudentToRoom}
-          onToggleMaintenance={handleToggleRoomMaintenance}
-          onUpdateRoom={handleUpdateRoom}
-          onTransferOccupant={handleTransferBedOccupant}
-          onCheckoutOccupant={handleCheckoutBedOccupant}
+        <Route
+          path="/admin/residents"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <StudentsView
+                residents={residents}
+                rooms={rooms}
+                invoices={invoices}
+                globalSearch={searchValue}
+                onAddResident={handleAddResident}
+                onTransferResident={handleTransferResident}
+                onCollectFee={handleCollectResidentFee}
+                onCheckoutResident={handleCheckoutResident}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'registrations' && (
-        <RegistrationsView
-          registrations={registrations}
-          rooms={rooms}
-          onApprove={handleApproveRegistration}
-          onReject={handleRejectRegistration}
-          onUndo={handleUndoRegistrationDecision}
+        <Route
+          path="/admin/rooms"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <ClassesView
+                rooms={rooms}
+                residents={residents}
+                registrations={registrations}
+                onAddRoom={handleAddRoom}
+                onAssignStudent={handleAssignStudentToRoom}
+                onToggleMaintenance={handleToggleRoomMaintenance}
+                onUpdateRoom={handleUpdateRoom}
+                onTransferOccupant={handleTransferBedOccupant}
+                onCheckoutOccupant={handleCheckoutBedOccupant}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'billing' && (
-        <TuitionView
-          invoices={invoices}
-          residents={residents}
-          onCreateInvoice={handleCreateInvoice}
-          onMarkPaid={handleMarkInvoicePaid}
-          onRecordPayment={handleRecordInvoicePayment}
-          onSendReminder={handleSendDebtReminder}
+        <Route
+          path="/admin/registrations"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <RegistrationsView
+                registrations={registrations}
+                rooms={rooms}
+                onApprove={handleApproveRegistration}
+                onReject={handleRejectRegistration}
+                onUndo={handleUndoRegistrationDecision}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'maintenance' && (
-        <AttendanceView
-          tickets={tickets}
-          rooms={rooms}
-          onCreateTicket={handleCreateTicket}
-          onAssignTicket={handleAssignTicket}
-          onCompleteTicket={handleCompleteTicket}
+        <Route
+          path="/admin/billing"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <TuitionView
+                invoices={invoices}
+                residents={residents}
+                onCreateInvoice={handleCreateInvoice}
+                onMarkPaid={handleMarkInvoicePaid}
+                onRecordPayment={handleRecordInvoicePayment}
+                onSendReminder={handleSendDebtReminder}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'notices' && (
-        <NoticesView
-          notices={notices}
-          onToggleRead={handleToggleNoticeRead}
-          onMarkAllRead={handleMarkAllNoticesRead}
-          onAddNotice={handleAddNotice}
+        <Route
+          path="/admin/maintenance"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <AttendanceView
+                tickets={tickets}
+                rooms={rooms}
+                onCreateTicket={handleCreateTicket}
+                onAssignTicket={handleAssignTicket}
+                onCompleteTicket={handleCompleteTicket}
+              />
+            </ProtectedRoute>
+          }
         />
-      )}
-      {activeNav === 'settings' && <SettingsView />}
+        <Route
+          path="/admin/notices"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <NoticesView
+                notices={notices}
+                onToggleRead={handleToggleNoticeRead}
+                onMarkAllRead={handleMarkAllNoticesRead}
+                onAddNotice={handleAddNotice}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/settings"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <SettingsView />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* TECHNICIAN Routes */}
+        <Route
+          path="/technician/maintenance"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.TECHNICIAN]}>
+              <AttendanceView
+                tickets={tickets}
+                rooms={rooms}
+                onCreateTicket={handleCreateTicket}
+                onAssignTicket={handleAssignTicket}
+                onCompleteTicket={handleCompleteTicket}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/technician/notices"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.TECHNICIAN]}>
+              <NoticesView
+                notices={notices}
+                onToggleRead={handleToggleNoticeRead}
+                onMarkAllRead={handleMarkAllNoticesRead}
+                onAddNotice={handleAddNotice}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/technician/settings"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.TECHNICIAN]}>
+              <SettingsView />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* STUDENT Routes */}
+        <Route
+          path="/student/portal"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
+              <StudentPortalView
+                registrations={registrations}
+                invoices={invoices}
+                tickets={tickets}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/maintenance"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
+              <AttendanceView
+                tickets={tickets}
+                rooms={rooms}
+                onCreateTicket={handleCreateTicket}
+                onAssignTicket={handleAssignTicket}
+                onCompleteTicket={handleCompleteTicket}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/notices"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
+              <NoticesView
+                notices={notices}
+                onToggleRead={handleToggleNoticeRead}
+                onMarkAllRead={handleMarkAllNoticesRead}
+                onAddNotice={handleAddNotice}
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/settings"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
+              <SettingsView />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to={getDefaultRouteForRole(user.role)} replace />}
+        />
+      </Routes>
+    </AppShell>
+  );
+}
+
+function AppRoutes() {
+  const { theme } = useTheme();
+  const { user } = useAuth();
+
+  return (
+    <>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            user ? (
+              <Navigate to={getDefaultRouteForRole(user.role)} replace />
+            ) : (
+              <LoginPage />
+            )
+          }
+        />
+        <Route path="/*" element={<AuthenticatedWorkspace />} />
+      </Routes>
       <Toaster
         theme={theme}
         richColors
@@ -659,7 +986,17 @@ export function App() {
           },
         }}
       />
-    </AppShell>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

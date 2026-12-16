@@ -1,7 +1,8 @@
 # NHẬT KÝ TIẾN ĐỘ & CÁC NHIỆM VỤ ĐÃ HOÀN THÀNH — DỰ ÁN OPOSSIBIM (QUẢN LÝ KÝ TÚC XÁ)
 
-> **Cập nhật lần cuối**: `13/12/2026`  
+> **Cập nhật lần cuối**: `16/12/2026`  
 > **Vị trí dự án**: `D:\Downloads\opossibim`  
+> **Nhánh làm việc**: `dev` (đã đồng bộ từ `main`)  
 > **Kiến trúc**: pnpm Workspaces Monorepo (`backend/`, `frontend/`, `admin/`, `packages/shared/`)
 
 ---
@@ -91,16 +92,103 @@ Tổ chức lại `backend/src/` theo kiến trúc phân lớp chuẩn:
   - `PATCH /api/auth/profile` — cập nhật họ tên, SĐT, email (kiểm tra trùng email).
   - `PATCH /api/auth/change-password` — đổi mật khẩu (bắt buộc đúng mật khẩu cũ, không trùng mật khẩu cũ).
 
-### 2.6. Kiểm chứng cuối phiên
+### 2.6. Kiểm chứng cuối phiên (phần Backend GĐ1)
 - Chạy `pnpm build:all` (`@opossibim/shared`, `backend`, `frontend`, `admin`): **PASS**.
 - Chạy `pnpm typecheck`: **PASS**.
 - Chạy `pnpm lint`: **PASS**.
 
 ---
 
-## 3. Lệnh khởi chạy Database & Dữ liệu mẫu
+## 3. Chi tiết nâng cấp toàn diện UI/UX 8 màn hình & Đa ngôn ngữ VI/EN (`13/12/2026` — Phiên tối)
+
+### 3.1. Cài đặt bộ thư viện UI/UX hiện đại (`frontend/package.json`)
+- Đã cài đặt tương thích React 19 + Vite 8:
+  - `sonner` — Toast Notification tự đồng bộ Dark/Light Mode (`<Toaster theme={theme} richColors />` gắn ở `App.tsx`).
+  - `framer-motion` — Animation mượt cho Filter Bar đa tiêu chí và Slide-over Drawer (spring transition).
+  - `@radix-ui/react-dropdown-menu` — Dropdown Menu chuẩn accessible cho nút thao tác `...` và menu góc thẻ phòng.
+  - `@formkit/auto-animate` — Hiệu ứng sắp xếp mượt cho lưới thẻ phòng, bảng đơn đăng ký, bảng hóa đơn, bảng bảo trì và danh sách thông báo.
+  - Kết hợp sẵn `lucide-react`.
+
+### 3.2. Nâng cấp Design Tokens, Layout & Tắt Vite DevTools
+- `frontend/src/styles/tokens.css` & `frontend/src/components/ui/ui.css`:
+  - Tinh chỉnh nền Light Mode (`#F8FAFC` / `#FFFFFF`) và Dark Mode (`#0B0F17` / `#141923`), bổ sung bóng đa tầng (`--shadow-xs/sm/md/popover`), bo góc (`--radius-lg: 14px`, `--radius-xl: 18px`), `--focus-ring`, `--transition-smooth`.
+  - Chuẩn hóa `.ui-badge` (`width: fit-content; inline-flex; flex-shrink: 0`) chấm dứt lỗi badge bị kéo dãn hết chiều rộng cột bảng.
+- `frontend/src/components/layout/TopHeader.tsx`, `Sidebar.tsx`, `AppShell.tsx`, `layout.css`, `Input.tsx`:
+  - Nới rộng thanh tìm kiếm (`340px` → mở rộng `380px` khi focus), gắn phím tắt `Ctrl + K` / `Cmd + K` và `Esc` kèm huy hiệu `<kbd>Ctrl K</kbd>`.
+  - Active state hiện đại với vạch chỉ báo trái trên `Sidebar` + backdrop mờ cho mobile (`<= 960px`).
+- Tắt plugin **Vite DevTools** (`devtools: false`) trong cả `frontend/vite.config.ts` và `admin/vite.config.ts` để loại bỏ popup `VITE DEVTOOLS KIT` khi bấm `Ctrl + K` và nút `⚠️ Non autorisé` ở mép màn hình.
+
+### 3.3. Nâng cấp chi tiết toàn bộ 8/8 màn hình KTX (`frontend/src/features/`)
+1. **Tổng quan KTX** (`DashboardView.tsx`, `BarChartCard.tsx`, `DonutChartCard.tsx`, `charts.css`):
+   - Đồng bộ tuyệt đối số liệu giường (`occupied + available + maintenance === total`) giữa `StatCard` và `DonutChartCard`.
+   - Biểu đồ cột tách 2 chuỗi **Phí phòng** (`roomFee`) và **Điện nước** (`utilityFee`) kèm chú giải và tooltip chi tiết + tổng.
+   - Bổ sung nút **Duyệt nhanh** ngay trên danh sách đơn đăng ký nội trú gần đây.
+2. **Sinh viên nội trú** (`StudentsView.tsx`):
+   - Thanh lọc động đa tiêu chí (*Tòa nhà*, *Tình trạng lưu trú*, *Trạng thái phí*) có huy hiệu đếm lọc & nút Đặt lại.
+   - `tabular-nums` cho MSSV/SĐT/mã giường, Status Badge kèm chấm tròn màu (`.status-dot`), nút **Copy nhanh MSSV / SĐT** có Sonner Toast.
+   - Radix Dropdown Menu (`...`) đủ 4 thao tác: *Xem chi tiết hồ sơ* (Slide-over Drawer kèm hợp đồng kỳ học & lịch sử hóa đơn), *Chuyển phòng / Đổi giường*, *Ghi nhận thu phí*, *Xác nhận trả phòng* (chặn trả phòng khi còn nợ theo Edge Case #6).
+   - Modal `+ Thêm sinh viên nội trú` 2 cột có validate inline + chọn phòng/giường trống; xuất CSV UTF-8 BOM đúng dữ liệu đang lọc.
+3. **Phòng & Giường** (`ClassesView.tsx`):
+   - Thanh tóm tắt công suất nhanh (`Tổng phòng • giường | Đang ở | Trống | Bảo trì`), lọc kết hợp *Trạng thái + Tòa nhà + Loại phòng*, chuyển đổi **Grid View ↔ List View**.
+   - Thẻ phòng có viền nhấn trạng thái, đơn giá/tháng, tag tiện ích (`Tiêu chuẩn`, `Máy lạnh`, `Dịch vụ`), menu quản lý phòng (*Bảo trì / Hoạt động* có chặn phòng đang có người, *Chỉnh sửa thông tin phòng*).
+   - Tương tác trực tiếp trên từng ô giường: ô trống (`+`) mở Drawer xếp nhanh (có danh sách sinh viên chờ duyệt); ô đã ở mở Drawer xem chi tiết, tình trạng đóng phí, chuyển sang giường trống khác hoặc trả phòng.
+4. **Đăng ký nội trú** (`RegistrationsView.tsx`):
+   - Bộ đếm trên từng Tab (`Tất cả`, `Chờ duyệt`, `Đã duyệt`, `Từ chối`), tự đồng bộ giảm badge đỏ trên Sidebar.
+   - Tách badge Tòa nhà với loại phòng + chỉ báo trực tiếp tình trạng phòng (*Còn X giường trống* / *Đang bảo trì* / *Hết chỗ*).
+   - Modal **Duyệt & Xếp giường ngay**, Modal **Từ chối thông minh** có 3 chip lý do nhanh, Drawer xem chi tiết đơn, và **Toast Hoàn tác (Undo) trong 5 giây**.
+5. **Khoản thu & Điện nước** (`TuitionView.tsx`):
+   - 3 thẻ KPI Fintech nền trắng sắc nét + viền trái 4px kèm tỷ lệ % thu hồi công nợ.
+   - Lọc theo *Kỳ thanh toán*, *Trạng thái công nợ* (`Phòng còn nợ phí`), ô tìm kiếm; bảng có badge chênh lệch `+kWh` / `+m³` và dòng `Còn nợ` màu đỏ.
+   - Modal Chi tiết tích hợp bảng kê từng khoản + **mã VietQR động** (`KTX <Mã hóa đơn>` + Copy) + **ghi nhận thanh toán một phần/đủ** (chặn vượt công nợ Edge Case #10) + nút **Gửi nhắc nợ**.
+   - Modal `+ Lập hóa đơn mới` chọn nhanh SV/phòng tự điền chỉ số cũ, báo lỗi real-time nếu `số mới < số cũ` (Edge Case #5) và tính tổng tiền real-time.
+6. **Sự cố & Bảo trì** (`AttendanceView.tsx`):
+   - Tab lọc tiến độ có bộ đếm, badge mức độ ưu tiên (*Khẩn cấp*, *Trung bình*, *Thấp*), Modal **Phân công KTV**, Modal **Nghiệm thu & Hoàn thành** (kèm chi phí thay thế thiết bị), Modal `+ Gửi phiếu báo hỏng` chọn phòng/loại thiết bị/ưu tiên.
+7. **Thông báo** (`NoticesView.tsx`):
+   - Viền trái 3px nổi bật cho thông báo `Chưa đọc`, lọc theo *Tất cả / Chưa đọc / Khoản thu / Bảo trì / Nội quy KTX*, Modal `+ Đăng thông báo` chọn danh mục & đối tượng nhận (*Tất cả SV / Tòa A / Tòa B*).
+8. **Hồ sơ & Cài đặt** (`SettingsView.tsx`):
+   - Bố cục 2 cột cân đối trên desktop: Cột trái gồm *Hồ sơ tài khoản KTX* (upload/preview ảnh đại diện, validate SĐT/Email) + *Đổi mật khẩu & Bảo mật* (nút ẩn/hiện mật khẩu); Cột phải gồm *Cấu hình Vận hành & Đơn giá KTX* (đơn giá điện/nước, ngày chốt chỉ số, hạn đóng phí, khung xem trước chu kỳ).
+
+### 3.4. Sửa toàn diện Đa ngôn ngữ VI ↔ EN
+- Tạo `frontend/src/i18n/localizeData.ts` ánh xạ toàn bộ nhãn dữ liệu nghiệp vụ & dữ liệu mẫu sang tiếng Anh khi chọn `EN`.
+- Rà soát và thay thế toàn bộ chuỗi cứng tiếng Việt trên cả 8 màn hình, đồng bộ đầy đủ key dịch thuật trong `frontend/src/i18n/locales/vi.json` và `en.json`.
+
+---
+
+## 4. Chi tiết các nhiệm vụ đã hoàn thành trong phiên `16/12/2026` (Chốt Giai đoạn 1)
+
+### 4.1. Cập nhật Master Plan 9 tuần từ `opossibim MASTER PLAN.xlsx`
+- Đọc toàn bộ file `opossibim MASTER PLAN.xlsx` và cập nhật đồng bộ sang `docs/MASTER_PLAN.md`:
+  - Khung thời gian 9 tuần (`09/12/2026 – 09/02/2027`), tổng **294 giờ** (GĐ1: 64h | GĐ2: 166h | GĐ3: 64h).
+  - Đối chiếu lại tiến độ thực tế từng đầu mục trong codebase.
+
+### 4.2. Thiết kế thư mục lưu trữ hình ảnh & tích hợp Logo KTX ITC trong suốt
+- Tách nền đen, cắt tròn logo **Ban Quản Lý Ký Túc Xá ITC** thành PNG trong suốt (`512×512` cho UI và `128×128` cho favicon) tránh lỗi viền đen 4 góc trên tab trình duyệt:
+  - `frontend/src/assets/images/logo-ktx.png` + `frontend/src/assets/index.ts` (registry export `ASSETS`, `BRAND_LOGO`).
+  - `frontend/public/logo-ktx.png` & `admin/public/logo-ktx.png` (favicon cho cả `frontend/index.html` và `admin/index.html`, đồng thời xóa thẻ `<title>` thừa ở `frontend/index.html`).
+  - Tích hợp logo vào `Sidebar.tsx` và `LoginPage.tsx`.
+
+### 4.3. Hoàn thiện toàn bộ phần còn lại của Giai đoạn 1 (Backend Rooms API + Auth/Router/ProtectedRoute 3 vai trò)
+- **Backend API phòng mẫu & kiểm chứng RBAC**:
+  - Tạo `backend/src/models/room.model.ts`, `backend/src/services/room.service.ts`, `backend/src/controllers/room.controller.ts`, `backend/src/routes/room.routes.ts` và mount `/api/rooms` trong `backend/src/routes/index.ts`:
+    - `GET /api/rooms` (`authenticateJWT`): đọc danh sách tòa, phòng, giường và sinh viên đang ở từ PostgreSQL.
+    - `POST /api/rooms` (`authenticateJWT` + `requireRole('ADMIN')`): tạo phòng kèm mảng giường trong transaction, chặn `STUDENT`/`TECHNICIAN` bằng mã `403 Forbidden`.
+- **Frontend React Router, Auth & `ProtectedRoute` (`frontend/`)**:
+  - Cài đặt `react-router-dom`.
+  - Tạo `frontend/src/lib/api.ts` (dùng `createApiClient` từ `@opossibim/shared`, tự gắn `Authorization: Bearer <token>`).
+  - Tạo `frontend/src/context/AuthContext.tsx` & `frontend/src/context/authHelpers.ts`: quản lý phiên JWT, xác thực `/api/auth/me` khi reload, hỗ trợ chế độ Demo offline khi chưa bật DB.
+  - Tạo `frontend/src/components/auth/ProtectedRoute.tsx`: chặn chưa đăng nhập về `/login`, chặn gõ tay URL ngoài quyền bằng màn hình `403 — Không có quyền truy cập`.
+  - Tạo `frontend/src/features/LoginPage.tsx`: màn hình Đăng nhập / Đăng ký Sinh viên có logo KTX ITC, nút điền nhanh 3 tài khoản mẫu (`ADMIN`, `TECHNICIAN`, `STUDENT`), validate và báo lỗi khi sai mật khẩu / mất kết nối server.
+  - Tạo `frontend/src/features/StudentPortalView.tsx`: trang **Cổng sinh viên** riêng cho vai trò `STUDENT` (`/student/portal`).
+  - Tạo `frontend/src/components/ui/StateViews.tsx`: bộ component trạng thái màn hình dùng chung (`LoadingSkeleton`, `EmptyState`, `ConnectionErrorBanner` có nút **Thử lại**).
+  - Cập nhật `frontend/src/App.tsx` & `AppShell.tsx`: nối `BrowserRouter`, phân luồng route & lọc menu Sidebar đúng theo 3 vai trò (`/admin/*`, `/technician/*`, `/student/*`), kích hoạt nút **Đăng xuất**, tự gọi `GET /api/rooms` kèm `ConnectionErrorBanner` khi mất kết nối server.
+- **Kiểm chứng toàn monorepo**: `pnpm build:all`, `pnpm typecheck`, `pnpm lint` đều **PASS (0 errors, 0 warnings)**.
+
+---
+
+## 5. Lệnh khởi chạy Database & Dữ liệu mẫu
 
 ```powershell
+# Bật Docker Desktop trước, sau đó chạy:
 docker compose up -d
 pnpm --filter backend db:push
 pnpm --filter backend db:constraints
@@ -109,22 +197,21 @@ pnpm dev
 ```
 
 **Tài khoản mẫu (mật khẩu chung: `Opossibim@123`)**:
-- **Ban quản lý (`ADMIN`)**: `admin@ktx.opossibim.edu.vn`
-- **Kỹ thuật viên (`TECHNICIAN`)**: `kythuat@ktx.opossibim.edu.vn`
-- **Sinh viên (`STUDENT`)**: `sv01@ktx.opossibim.edu.vn`, `sv02@ktx.opossibim.edu.vn`, `sv03@ktx.opossibim.edu.vn`
+- **Ban quản lý (`ADMIN`)**: `admin@ktx.opossibim.edu.vn` → điều hướng `/admin/dashboard`
+- **Kỹ thuật viên (`TECHNICIAN`)**: `kythuat@ktx.opossibim.edu.vn` → điều hướng `/technician/maintenance`
+- **Sinh viên (`STUDENT`)**: `sv01@ktx.opossibim.edu.vn`, `sv02@ktx.opossibim.edu.vn`, `sv03@ktx.opossibim.edu.vn` → điều hướng `/student/portal`
 
 ---
 
-## 4. Việc cần làm tiếp theo (Ưu tiên)
+## 6. Việc cần làm tiếp theo (Giai đoạn 2: Tuần 3–7, `23/12/2026 – 26/01/2027`)
 
-1. **Khởi chạy & kiểm thử thực tế API GĐ1** với PostgreSQL Docker (`db:push` → `db:constraints` → `db:seed` → test `/api/health` và 5 endpoint `/api/auth/*`).
-2. **Nối Auth thật + React Router + `ProtectedRoute`** cho `admin/` (`5174`) và `frontend/` (`5173`), hoàn thiện form Đăng nhập/Đăng ký và điều hướng đúng theo 3 vai trò.
-3. **Triển khai các API nghiệp vụ Giai đoạn 2** trên `backend/`:
-   - Quản lý Hồ sơ sinh viên (`/api/students`)
-   - Quản lý Tòa nhà – Phòng – Giường (`/api/buildings`, `/api/rooms`, `/api/beds`)
-   - Đơn đăng ký nội trú (`/api/registrations`)
-   - Lưu trú: Nhận phòng / Chuyển phòng / Trả phòng có chặn công nợ (`/api/stays`)
-   - Hóa đơn phòng + điện nước & ghi nhận thanh toán (`/api/invoices`)
-   - Phiếu báo hỏng & bảo trì (`/api/maintenance`)
-   - Thông báo trong ứng dụng (`/api/notifications`) & Dashboard tổng quan (`/api/dashboard/summary`)
-4. **Thay toàn bộ mock data ở `frontend/` và `admin/` bằng API thật** + kiểm thử End-to-End 10 Edge Cases (GĐ3).
+1. **Chạy kiểm thử thực tế GĐ1 với PostgreSQL Docker**: chạy `docker compose up -d` → `db:push` → `db:constraints` → `db:seed` → đăng nhập thử cả 3 vai trò trên `http://localhost:5173`.
+2. **Xây dựng các API nghiệp vụ Giai đoạn 2 trên `backend/` & nối thay mock data ở `frontend/`**:
+   - **Tuần 3**: CRUD Tòa nhà – Phòng – Giường (`/api/buildings`, `/api/rooms`, `/api/beds`).
+   - **Tuần 3–4**: Đơn đăng ký nội trú (`/api/registrations` — SV nộp đơn, BQL duyệt/từ chối bắt buộc lý do).
+   - **Tuần 5**: Quản lý lưu trú (`/api/stays` — Nhận phòng / Chuyển phòng / Trả phòng có kiểm tra công nợ trong Transaction).
+   - **Tuần 5–6**: Hóa đơn phòng + điện nước & ghi nhận thanh toán (`/api/invoices` — chặn chỉ số mới < cũ, đóng một phần/đủ).
+   - **Tuần 6**: Phiếu báo hỏng & bảo trì (`/api/maintenance` — phân công KTV, nghiệm thu).
+   - **Tuần 6–7**: Thông báo trong ứng dụng (`/api/notifications`) & Dashboard vận hành (`/api/dashboard/summary`).
+   - **Tuần 7**: Hoàn thiện đầy đủ **Cổng sinh viên (`STUDENT` Portal)** nối API thật + chạy thử đối chiếu 3 vai trò.
+3. **Giai đoạn 3 (Tuần 8–9)**: Kiểm thử End-to-End 10 Edge Cases, kiểm thử phân quyền bảo mật, triển khai bản demo online và hoàn thiện slide/tài liệu bảo vệ đồ án.

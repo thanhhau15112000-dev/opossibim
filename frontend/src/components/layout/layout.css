@@ -28,16 +28,28 @@
   color: var(--color-text-primary);
 }
 
-.app-sidebar__brand-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--color-bg-brand-soft);
-  color: var(--color-brand-primary);
+.app-sidebar__brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.app-sidebar__brand-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.app-sidebar__brand-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app-sidebar__nav {
