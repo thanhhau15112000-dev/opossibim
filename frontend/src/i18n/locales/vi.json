@@ -2,7 +2,6 @@
   "common": {
     "brand": "Opossibim KTX",
     "appTitle": "Opossibim — Quản lý Ký túc xá",
-    "adminName": "Nguyễn Minh Quân",
     "adminRole": "Ban quản lý KTX",
     "signOut": "Đăng xuất",
     "searchPlaceholder": "Tìm kiếm sinh viên, phòng, hóa đơn...",
@@ -413,6 +412,8 @@
     "accessTitle": "Không xác minh được phiên đăng nhập",
     "accessHint": "Không thể xác nhận phiên đăng nhập. Hãy kiểm tra kết nối và thử lại hoặc đổi sang email được cấp quyền trên Cloudflare Access.",
     "switchAccount": "Đổi tài khoản",
+    "pendingIntegration": "Chức năng này chưa kết nối dữ liệu thực tế.",
+    "sampleOnly": "Dữ liệu minh họa, chỉ xem. Đăng nhập qua Cloudflare Access để sử dụng các chức năng quản lý.",
     "previewNotice": "Bản thử nghiệm. Ngoài dữ liệu phòng và tài khoản, các thao tác chỉ mô phỏng trong trình duyệt.",
     "apiOfflineFallbackMsg": "Không tải được phòng từ máy chủ. Vui lòng thử lại.",
     "retryBtn": "Thử lại"

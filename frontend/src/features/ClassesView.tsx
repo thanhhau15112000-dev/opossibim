@@ -156,7 +156,7 @@ export function ClassesView({
   // Add / Edit Room Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<DormRoom | null>(null);
-  const [building, setBuilding] = useState('Tòa A');
+  const [building, setBuilding] = useState(import.meta.env.MODE === 'staging' ? 'Tòa A' : '');
   const [roomCode, setRoomCode] = useState('');
   const [roomType, setRoomType] = useState('PHÒNG 4 GIƯỜNG • TIÊU CHUẨN');
   const [monthlyPrice, setMonthlyPrice] = useState('800000');
@@ -214,7 +214,7 @@ export function ClassesView({
 
   const openAddModal = () => {
     setEditingRoom(null);
-    setBuilding('Tòa A');
+    setBuilding(import.meta.env.MODE === 'staging' ? 'Tòa A' : '');
     setRoomCode('');
     setRoomType('PHÒNG 4 GIƯỜNG • TIÊU CHUẨN');
     setMonthlyPrice('800000');
@@ -416,7 +416,7 @@ export function ClassesView({
       key: 'actions',
       header: t('residents.colActions'),
       align: 'right',
-      render: (room) => (
+      render: (room) => import.meta.env.MODE !== 'staging' ? null : (
         <div className="table-action-group">
           {room.status === 'available' && room.occupied < room.capacity && (
             <Button
@@ -603,7 +603,7 @@ export function ClassesView({
                       {t(`roomStatus.${room.status}`)}
                     </Badge>
 
-                    <DropdownMenu.Root>
+                    {import.meta.env.MODE === 'staging' && <DropdownMenu.Root>
                       <DropdownMenu.Trigger asChild>
                         <button
                           type="button"
@@ -643,7 +643,7 @@ export function ClassesView({
                           </DropdownMenu.Item>
                         </DropdownMenu.Content>
                       </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
+                    </DropdownMenu.Root>}
                   </div>
                 </div>
 
@@ -718,7 +718,8 @@ export function ClassesView({
                           key={bedCode}
                           type="button"
                           className="bed-tile bed-tile--available"
-                          title={t('rooms.clickToAssign', { bed: bedCode })}
+                          disabled={import.meta.env.MODE !== 'staging'}
+                          title={import.meta.env.MODE === 'staging' ? t('rooms.clickToAssign', { bed: bedCode }) : bedCode}
                           onClick={() => {
                             setDrawer({ mode: 'assign', room, bedCode });
                             setAssignName('');
@@ -913,13 +914,13 @@ export function ClassesView({
                       <div className="drawer-info-row">
                         <span className="drawer-info-label">{t('residents.fieldCode')}</span>
                         <span className="cell-primary tabular-nums">
-                          {matchedResidentForDrawer?.studentCode ?? 'SV-2026-KTX'}
+                          {matchedResidentForDrawer?.studentCode ?? '—'}
                         </span>
                       </div>
                       <div className="drawer-info-row">
                         <span className="drawer-info-label">{t('residents.colPhone')}</span>
                         <span className="cell-primary tabular-nums">
-                          {matchedResidentForDrawer?.phone ?? '0901 234 567'}
+                          {matchedResidentForDrawer?.phone ?? '—'}
                         </span>
                       </div>
                       <div className="drawer-info-row">
@@ -997,7 +998,10 @@ export function ClassesView({
       >
         <form id="add-room-form" className="form-grid" onSubmit={handleSaveRoom}>
           <div className="settings-grid-2">
-            <Select
+            {import.meta.env.MODE !== 'staging' ? (
+              <Input id="room-building" label={t('rooms.fieldBuilding')} value={building}
+                onChange={(e) => setBuilding(e.target.value)} required />
+            ) : <Select
               id="room-building"
               label={t('rooms.fieldBuilding')}
               value={building}
@@ -1006,7 +1010,7 @@ export function ClassesView({
                 { value: 'Tòa A', label: localizeLabel('Tòa A', lang) },
                 { value: 'Tòa B', label: localizeLabel('Tòa B', lang) },
               ]}
-            />
+            />}
             <Input
               id="room-code"
               label={t('rooms.fieldRoomCode')}

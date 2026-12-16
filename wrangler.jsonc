@@ -3,17 +3,43 @@
   "account_id": "6412a6d1899c6fad70eaa9e918382227",
   "main": "backend/src/worker.ts",
   "compatibility_date": "2026-10-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./frontend/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "opossibim",
-    // Local only. Set the personal account's D1 ID before deploying.
-    "database_id": "00000000-0000-0000-0000-000000000000",
-    "migrations_dir": "backend/d1"
-  }]
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "opossibim",
+      "database_id": "88984c26-9b3d-4a88-8230-ea81cbfbb558",
+      "migrations_dir": "backend/d1"
+    }
+  ],
+  "workers_dev": true,
+  "env": {
+    "staging": {
+      "name": "opossibim-staging",
+      "assets": {
+        "directory": "./frontend/dist-staging",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": [
+          "/api/*"
+        ]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "opossibim-staging",
+          "database_id": "222b0234-4a02-4d74-83a6-e1555e43b7c9",
+          "migrations_dir": "backend/d1"
+        }
+      ]
+    }
+  }
 }

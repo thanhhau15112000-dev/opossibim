@@ -21,9 +21,11 @@ export interface DashboardViewProps {
   registrations: DormRegistration[];
   invoices: DormInvoice[];
   tickets: MaintenanceTicket[];
-  onNavigate: (section: NavSection) => void;
+  onNavigate?: (section: NavSection) => void;
   onQuickApprove?: (id: string) => void;
 }
+
+const emptyChart: typeof revenueChartByPeriod = {};
 
 const regToneMap: Record<RegistrationStatus, BadgeTone> = {
   pending: 'warning',
@@ -45,7 +47,7 @@ export function DashboardView({
   const localizedChartData = useMemo(
     () =>
       Object.fromEntries(
-        Object.entries(revenueChartByPeriod).map(([key, rows]) => [
+        Object.entries(import.meta.env.MODE === 'staging' ? revenueChartByPeriod : emptyChart).map(([key, rows]) => [
           key,
           rows.map((row) => ({ ...row, label: localizeLabel(row.label, lang) })),
         ]),
@@ -89,12 +91,12 @@ export function DashboardView({
             direction: rooms.length - activeRoomsCount > 0 ? 'down' : 'up',
           }}
         />
+        {import.meta.env.MODE === 'staging' && <>
         <StatCard
           label={t('dashboard.monthlyRevenue')}
           value={`${(collectedTotal / 1_000_000).toFixed(2)}M`}
           icon={<Wallet size={20} />}
           iconTone="green"
-          trend={{ text: '+8%', direction: 'up' }}
         />
         <StatCard
           label={t('dashboard.pendingItems')}
@@ -103,10 +105,11 @@ export function DashboardView({
           iconTone="amber"
           trend={{ text: `${pendingRegCount} ${t('dashboard.pendingRegUnit')}`, direction: 'up' }}
         />
+        </>}
       </div>
 
       <div className="charts-grid">
-        <BarChartCard
+        {import.meta.env.MODE === 'staging' && <BarChartCard
           title={t('dashboard.revenueChartTitle')}
           dataByPeriod={localizedChartData}
           periodOptions={[
@@ -118,7 +121,7 @@ export function DashboardView({
           primarySeriesLabel={t('dashboard.seriesRoomFee')}
           secondarySeriesLabel={t('dashboard.seriesUtilityFee')}
           totalLabel={t('dashboard.seriesTotal')}
-        />
+        />}
 
         <DonutChartCard
           title={t('dashboard.bedStatusTitle')}
@@ -147,16 +150,16 @@ export function DashboardView({
         />
       </div>
 
-      <Card className="section-card">
+      {import.meta.env.MODE === 'staging' && <Card className="section-card">
         <div className="section-head">
           <h2 className="section-title">{t('dashboard.recentRegistrations')}</h2>
-          <button
+          {onNavigate && <button
             type="button"
             className="text-link-btn"
             onClick={() => onNavigate('registrations')}
           >
             {t('common.viewAll')}
-          </button>
+          </button>}
         </div>
 
         <div className="divided-list">
@@ -190,7 +193,7 @@ export function DashboardView({
             </div>
           ))}
         </div>
-      </Card>
+      </Card>}
     </>
   );
 }

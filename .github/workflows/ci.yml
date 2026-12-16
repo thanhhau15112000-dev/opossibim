@@ -27,6 +27,14 @@ jobs:
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm --filter backend db:generate
       - run: corepack pnpm -r build
+      - name: Verify mock data is isolated to staging
+        run: |
+          corepack pnpm --filter frontend build:staging
+          grep -q 'SV-2025011' frontend/dist-staging/assets/*.js
+          if grep -Eq 'SV-2025011|SV-2024001|roomFee:148' frontend/dist/assets/*.js; then
+            echo "Sample data found in production build"
+            exit 1
+          fi
       - name: Check D1 migrations and Worker locally
         shell: bash
         env:

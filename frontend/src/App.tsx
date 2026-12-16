@@ -112,13 +112,13 @@ function AuthenticatedWorkspace() {
   const navigate = useNavigate();
 
   const [searchValue, setSearchValue] = useState('');
-  const [residents, setResidents] = useState<Resident[]>(user?.role === USER_ROLES.ADMIN ? initialResidents : []);
+  const [residents, setResidents] = useState<Resident[]>(import.meta.env.MODE === 'staging' && user?.role === USER_ROLES.ADMIN ? initialResidents : []);
   const [rooms, setRooms] = useState<DormRoom[]>([]);
   const [registrations, setRegistrations] =
-    useState<DormRegistration[]>(user?.role === USER_ROLES.ADMIN ? initialRegistrations : []);
-  const [invoices, setInvoices] = useState<DormInvoice[]>(user?.role === USER_ROLES.ADMIN ? initialInvoices : []);
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(user?.role === USER_ROLES.ADMIN ? initialMaintenance : []);
-  const [notices, setNotices] = useState<NoticeItem[]>(user?.role === USER_ROLES.ADMIN ? initialNotices : []);
+    useState<DormRegistration[]>(import.meta.env.MODE === 'staging' && user?.role === USER_ROLES.ADMIN ? initialRegistrations : []);
+  const [invoices, setInvoices] = useState<DormInvoice[]>(import.meta.env.MODE === 'staging' && user?.role === USER_ROLES.ADMIN ? initialInvoices : []);
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>(import.meta.env.MODE === 'staging' && user?.role === USER_ROLES.ADMIN ? initialMaintenance : []);
+  const [notices, setNotices] = useState<NoticeItem[]>(import.meta.env.MODE === 'staging' && user?.role === USER_ROLES.ADMIN ? initialNotices : []);
   const [apiWarning, setApiWarning] = useState<string | null>(null);
 
   const loadRoomsFromApi = useCallback(async () => {
@@ -168,7 +168,7 @@ function AuthenticatedWorkspace() {
       {
         id: String(Date.now()),
         title,
-        date: '16/12/2026',
+        date: new Date().toLocaleDateString('vi-VN'),
         body,
         tags: [tag],
         read: false,
@@ -525,7 +525,7 @@ function AuthenticatedWorkspace() {
               id: `res-${id}`,
               studentCode: target.studentCode,
               name: target.studentName,
-              phone: '0909 000 111',
+              phone: '',
               building: assignedRoom.building,
               roomCode: assignedRoom.roomCode.replace(/^Phòng\s+/i, ''),
               bedCode: assignment.bedCode,
@@ -590,7 +590,7 @@ function AuthenticatedWorkspace() {
         studentName: reg.studentName,
         preferredBuilding: reg.preferredBuilding,
         roomType: reg.roomType,
-        submittedAt: '16/12/2026',
+        submittedAt: new Date().toLocaleDateString('vi-VN'),
         status: 'pending',
       },
       ...prev,
@@ -639,14 +639,14 @@ function AuthenticatedWorkspace() {
   const handleCreateTicket = (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
   ) => {
-    const nextCode = `BT-2026-${String(tickets.length + 1).padStart(3, '0')}`;
+    const nextCode = `BT-${new Date().getFullYear()}-${String(tickets.length + 1).padStart(3, '0')}`;
     setTickets((prev) => [
       {
         ...ticket,
         ownerUserId: user?.id,
         id: String(Date.now()),
         ticketCode: nextCode,
-        createdAt: '16/12/2026',
+        createdAt: new Date().toLocaleDateString('vi-VN'),
         status: 'new',
       },
       ...prev,
@@ -713,7 +713,7 @@ function AuthenticatedWorkspace() {
       {
         id: String(Date.now()),
         title,
-        date: '16/12/2026',
+        date: new Date().toLocaleDateString('vi-VN'),
         body,
         tags,
         read: false,
@@ -743,7 +743,7 @@ function AuthenticatedWorkspace() {
       }}
       onSignOut={handleSignOut}
     >
-      <p role="status">{t('auth.previewNotice')}</p>
+      {import.meta.env.MODE === 'staging' && <p role="status">{t('auth.previewNotice')}</p>}
       {apiWarning && (
         <ConnectionErrorBanner
           title={t('auth.apiOfflineTitle')}
@@ -771,23 +771,6 @@ function AuthenticatedWorkspace() {
           }
         />
         <Route
-          path="/admin/residents"
-          element={
-            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
-              <StudentsView
-                residents={residents}
-                rooms={rooms}
-                invoices={invoices}
-                globalSearch={searchValue}
-                onAddResident={handleAddResident}
-                onTransferResident={handleTransferResident}
-                onCollectFee={handleCollectResidentFee}
-                onCheckoutResident={handleCheckoutResident}
-              />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/admin/rooms"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
@@ -801,6 +784,24 @@ function AuthenticatedWorkspace() {
                 onUpdateRoom={handleUpdateRoom}
                 onTransferOccupant={handleTransferBedOccupant}
                 onCheckoutOccupant={handleCheckoutBedOccupant}
+              />
+            </ProtectedRoute>
+          }
+        />
+        {import.meta.env.MODE === 'staging' && <>
+        <Route
+          path="/admin/residents"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <StudentsView
+                residents={residents}
+                rooms={rooms}
+                invoices={invoices}
+                globalSearch={searchValue}
+                onAddResident={handleAddResident}
+                onTransferResident={handleTransferResident}
+                onCollectFee={handleCollectResidentFee}
+                onCheckoutResident={handleCheckoutResident}
               />
             </ProtectedRoute>
           }
@@ -957,9 +958,12 @@ function AuthenticatedWorkspace() {
           }
         />
 
+        </>}
         <Route
           path="*"
-          element={<Navigate to={getDefaultRouteForRole(user.role)} replace />}
+          element={import.meta.env.MODE === 'staging' || activeNav === '/'
+            ? <Navigate to={getDefaultRouteForRole(user.role)} replace />
+            : <p role="status">{t('auth.pendingIntegration')}</p>}
         />
       </Routes>
     </AppShell>

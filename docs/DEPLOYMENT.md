@@ -10,7 +10,7 @@ Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò 
 
 ## Trước khi đưa lên tài khoản cá nhân
 
-- Thay ID D1 toàn số 0 trong `wrangler.jsonc` bằng ID thật. Áp dụng migration cho DB demo, tạo tòa A/B và cấp trước vai trò ADMIN, TECHNICIAN cho email thử. Migration đầu chỉ tạo 5 trong [15 bảng](ERD.md).
+- Mỗi Worker có D1 riêng. Chỉ tạo dữ liệu thử trên staging. Cấp vai trò ADMIN, TECHNICIAN cho các tài khoản đã xác minh. Migration đầu chỉ tạo 5 trong [15 bảng](ERD.md).
 - Bật Cloudflare Access OTP cho hostname ứng dụng, giới hạn danh sách email. Đặt `ACCESS_ISSUER` dạng https://team.cloudflareaccess.com, không có dấu / cuối, và `ACCESS_AUD` đúng ứng dụng. Kiểm tra đăng xuất, tài khoản khóa và ba vai trò bằng phiên thật.
 - Kiểm tra tạo phòng, tải lại và thử mã trùng. Các luồng lưu trú, phát hành hóa đơn và sửa chữa vẫn là bản mô phỏng. Khi triển khai [SePay](SEPAY.md), tách riêng webhook khỏi OTP và xác minh chữ ký trước khi ghi tiền.
 
@@ -21,3 +21,16 @@ Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò 
 Migration đầu tạo `users`, `students`, `buildings`, `rooms` và `beds`. Chưa có giới tính và khoa của sinh viên, quy định phân khu của tòa và phòng. Số người ở hiện bằng 0 vì chưa có dữ liệu lưu trú.
 
 Mười bảng còn lại gồm `registrations`, `stays`, `utility_rates`, `utility_readings`, `invoices`, `invoice_items`, `bank_transactions`, `payments`, `maintenance_requests` và `notifications`. Chưa dùng dữ liệu mô phỏng để nghiệm thu các nghiệp vụ này.
+
+## Tách môi trường
+
+Bản chính phục vụ `frontend/dist` từ lệnh build mặc định. Các màn hình chưa kết nối dữ liệu hiện thông báo chờ tích hợp. Tạo tòa theo danh mục thực tế trước khi thêm phòng.
+
+Staging dùng `corepack pnpm --filter frontend build:staging` và `frontend/dist-staging`. Khi chưa có phiên, trang tổng quan chỉ hiển thị dữ liệu minh họa, không cấp vai trò và không đọc D1.
+
+| Môi trường | Worker và D1 | Tham số Wrangler |
+|---|---|---|
+| Chính | opossibim | `--env=""` |
+| Thử nghiệm | opossibim-staging | `--env staging` |
+
+Chạy `npx wrangler@4.162.0 d1 migrations apply DB --remote` rồi `npx wrangler@4.162.0 deploy` với cùng tham số môi trường. Cấu hình Access riêng cho từng hostname.

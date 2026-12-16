@@ -53,6 +53,7 @@ const EXACT_EN_MAP: Record<string, string> = {
   T11: 'Nov',
   T12: 'Dec',
 
+  ...(import.meta.env.MODE === 'staging' ? {
   // Semesters
   'HK1 2026–2027': 'Term 1 • 2026–2027',
   'HK1 • 2026–2027': 'Term 1 • 2026–2027',
@@ -91,6 +92,7 @@ const EXACT_EN_MAP: Record<string, string> = {
     'Monthly General Cleaning & Dormitory Rules Inspection',
   'Các phòng Tòa A và Tòa B giữ gìn vệ sinh chung và kiểm tra thiết bị điện trước 18:00 ngày Chủ nhật.':
     'All rooms in Building A and Building B must keep common areas clean and check electrical devices before 18:00 Sunday.',
+  } : {}),
 };
 
 export function localizeLabel(value: string, lang: string): string {

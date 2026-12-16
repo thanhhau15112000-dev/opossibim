@@ -2,7 +2,6 @@
   "common": {
     "brand": "Opossibim Dorm",
     "appTitle": "Opossibim — Dormitory Management",
-    "adminName": "Nguyễn Minh Quân",
     "adminRole": "Dorm Admin",
     "signOut": "Sign Out",
     "searchPlaceholder": "Search resident, room, invoice...",
@@ -418,6 +417,8 @@
     "accessTitle": "Session could not be verified",
     "accessHint": "Could not verify your session. Check your connection and retry or switch to an approved Cloudflare Access email.",
     "switchAccount": "Switch account",
+    "pendingIntegration": "This feature is not connected to live data yet.",
+    "sampleOnly": "Read-only sample data. Sign in through Cloudflare Access to manage rooms.",
     "previewNotice": "Preview. Apart from rooms and accounts, actions are simulated in the browser.",
     "apiOfflineFallbackMsg": "Could not load rooms from the server. Please retry.",
     "retryBtn": "Retry"
