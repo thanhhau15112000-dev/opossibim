@@ -149,6 +149,7 @@
     "transferToRoom": "Transfer to available room",
     "confirmTransferBed": "Transfer to Selected Room",
     "modalEditTitle": "Edit Room Details",
+    "createFailed": "Unable to create room. Check the building, room code and connection.",
     "toastCreated": "Created {{room}} with {{capacity}} available beds.",
     "toastUpdated": "Updated details for {{room}}.",
     "toastMaintenanceBlocked": "Cannot set {{room}} to maintenance while occupied!",
@@ -413,8 +414,12 @@
     "forbiddenTitle": "403 — Access Denied",
     "forbiddenDesc": "Your {{role}} role is not authorized to view this page.",
     "backToHome": "Return to My Dashboard",
-    "apiOfflineTitle": "API Backend / PostgreSQL Unreachable",
-    "apiOfflineFallbackMsg": "Displaying local sample data. Start Docker Postgres & backend then click Retry.",
+    "apiOfflineTitle": "API Unreachable",
+    "accessTitle": "Session could not be verified",
+    "accessHint": "Could not verify your session. Check your connection and retry or switch to an approved Cloudflare Access email.",
+    "switchAccount": "Switch account",
+    "previewNotice": "Preview. Apart from rooms and accounts, actions are simulated in the browser.",
+    "apiOfflineFallbackMsg": "Could not load rooms from the server. Please retry.",
     "retryBtn": "Retry"
   },
   "studentPortal": {

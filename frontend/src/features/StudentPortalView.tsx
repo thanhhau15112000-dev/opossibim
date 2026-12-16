@@ -72,39 +72,13 @@ export function StudentPortalView({
     return residents.find(
       (r) =>
         r.stayStatus === 'staying' &&
-        ((user.studentCode &&
-          r.studentCode.toUpperCase() === user.studentCode.toUpperCase()) ||
-          r.name.toLowerCase() === user.fullName.toLowerCase()),
+        user.studentCode && r.studentCode === user.studentCode,
     );
   }, [residents, user]);
 
-  const myRegistrations = useMemo(() => {
-    if (!user) return [];
-    return registrations.filter(
-      (reg) =>
-        (user.studentCode &&
-          reg.studentCode.toUpperCase() === user.studentCode.toUpperCase()) ||
-        reg.studentName.toLowerCase() === user.fullName.toLowerCase(),
-    );
-  }, [registrations, user]);
-
-  const myInvoices = useMemo(() => {
-    if (!user) return [];
-    return invoices.filter(
-      (inv) =>
-        inv.studentName.toLowerCase() === user.fullName.toLowerCase() ||
-        (myResident && inv.roomCode === myResident.roomCode),
-    );
-  }, [invoices, user, myResident]);
-
-  const myTickets = useMemo(() => {
-    if (!user) return [];
-    return tickets.filter(
-      (tk) =>
-        tk.reportedBy.toLowerCase() === user.fullName.toLowerCase() ||
-        (myResident && tk.roomCode === myResident.roomCode),
-    );
-  }, [tickets, user, myResident]);
+  const myRegistrations = registrations.filter(reg => user && reg.ownerUserId === user.id);
+  const myInvoices = invoices.filter(inv => user && inv.ownerUserId === user.id);
+  const myTickets = tickets.filter(ticket => user && ticket.ownerUserId === user.id);
 
   const latestReg = myRegistrations[0];
   const hasPendingReg = latestReg?.status === 'pending';

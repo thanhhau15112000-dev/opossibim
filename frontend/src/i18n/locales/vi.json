@@ -149,6 +149,7 @@
     "transferToRoom": "Chuyển sang phòng còn trống",
     "confirmTransferBed": "Chuyển sang giường trống này",
     "modalEditTitle": "Chỉnh sửa thông tin phòng",
+    "createFailed": "Không thể tạo phòng. Kiểm tra tòa, mã phòng và kết nối.",
     "toastCreated": "Đã tạo {{room}} với {{capacity}} giường trống.",
     "toastUpdated": "Đã cập nhật thông tin {{room}}.",
     "toastMaintenanceBlocked": "Không thể bảo trì {{room}} khi vẫn còn sinh viên đang ở!",
@@ -408,8 +409,12 @@
     "forbiddenTitle": "403 — Không có quyền truy cập",
     "forbiddenDesc": "Tài khoản vai trò {{role}} không được phép truy cập trang này.",
     "backToHome": "Quay về trang chính của tôi",
-    "apiOfflineTitle": "Chưa kết nối được API Backend / PostgreSQL",
-    "apiOfflineFallbackMsg": "Hệ thống đang hiển thị dữ liệu mẫu cục bộ. Hãy khởi động Docker Postgres & backend rồi bấm Thử lại.",
+    "apiOfflineTitle": "Chưa kết nối được API",
+    "accessTitle": "Không xác minh được phiên đăng nhập",
+    "accessHint": "Không thể xác nhận phiên đăng nhập. Hãy kiểm tra kết nối và thử lại hoặc đổi sang email được cấp quyền trên Cloudflare Access.",
+    "switchAccount": "Đổi tài khoản",
+    "previewNotice": "Bản thử nghiệm. Ngoài dữ liệu phòng và tài khoản, các thao tác chỉ mô phỏng trong trình duyệt.",
+    "apiOfflineFallbackMsg": "Không tải được phòng từ máy chủ. Vui lòng thử lại.",
     "retryBtn": "Thử lại"
   },
   "studentPortal": {

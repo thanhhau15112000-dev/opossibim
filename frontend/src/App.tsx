@@ -25,7 +25,7 @@ import {
   type ApiResponse,
   type UserRole,
 } from '@opossibim/shared';
-import { Toaster, toast } from 'sonner';
+import { Toaster } from 'sonner';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import type { NavItem } from './components/layout/Sidebar';
@@ -38,7 +38,7 @@ import {
   initialNotices,
   initialRegistrations,
   initialResidents,
-  initialRooms,
+
 } from './data/mockData';
 import { AttendanceView } from './features/AttendanceView';
 import { ClassesView } from './features/ClassesView';
@@ -84,7 +84,7 @@ function mapBackendRoomToDormRoom(item: BackendRoomDto): DormRoom {
   const roomTypeLabel =
     item.roomType === 'SERVICE_2'
       ? 'PHÒNG 2 GIƯỜNG • DỊCH VỤ'
-      : item.roomType === 'STANDARD_6' || item.roomType === 'STANDARD_8'
+      : item.roomType === 'AC_4'
         ? 'PHÒNG 4 GIƯỜNG • MÁY LẠNH'
         : 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN';
 
@@ -107,45 +107,45 @@ function mapBackendRoomToDormRoom(item: BackendRoomDto): DormRoom {
 function AuthenticatedWorkspace() {
   const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
-  const { user, isOfflineDemo, logout } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [searchValue, setSearchValue] = useState('');
-  const [residents, setResidents] = useState<Resident[]>(initialResidents);
-  const [rooms, setRooms] = useState<DormRoom[]>(initialRooms);
+  const [residents, setResidents] = useState<Resident[]>(user?.role === USER_ROLES.ADMIN ? initialResidents : []);
+  const [rooms, setRooms] = useState<DormRoom[]>([]);
   const [registrations, setRegistrations] =
-    useState<DormRegistration[]>(initialRegistrations);
-  const [invoices, setInvoices] = useState<DormInvoice[]>(initialInvoices);
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(initialMaintenance);
-  const [notices, setNotices] = useState<NoticeItem[]>(initialNotices);
+    useState<DormRegistration[]>(user?.role === USER_ROLES.ADMIN ? initialRegistrations : []);
+  const [invoices, setInvoices] = useState<DormInvoice[]>(user?.role === USER_ROLES.ADMIN ? initialInvoices : []);
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>(user?.role === USER_ROLES.ADMIN ? initialMaintenance : []);
+  const [notices, setNotices] = useState<NoticeItem[]>(user?.role === USER_ROLES.ADMIN ? initialNotices : []);
   const [apiWarning, setApiWarning] = useState<string | null>(null);
 
   const loadRoomsFromApi = useCallback(async () => {
-    if (!user || isOfflineDemo) {
+    if (user?.role !== USER_ROLES.ADMIN) {
       return;
     }
     try {
       const res = await apiClient.get<ApiResponse<BackendRoomDto[]>>(
         API_ENDPOINTS.ROOMS,
       );
-      if (Array.isArray(res.data) && res.data.length > 0) {
+      if (Array.isArray(res.data)) {
         setRooms(res.data.map(mapBackendRoomToDormRoom));
       }
       setApiWarning(null);
     } catch {
       setApiWarning(t('auth.apiOfflineFallbackMsg'));
     }
-  }, [user, isOfflineDemo, t]);
+  }, [user, t]);
 
   useEffect(() => {
-    if (!user || isOfflineDemo) return;
+    if (user?.role !== USER_ROLES.ADMIN) return;
     let cancelled = false;
     apiClient
       .get<ApiResponse<BackendRoomDto[]>>(API_ENDPOINTS.ROOMS)
       .then((res) => {
         if (cancelled) return;
-        if (Array.isArray(res.data) && res.data.length > 0) {
+        if (Array.isArray(res.data)) {
           setRooms(res.data.map(mapBackendRoomToDormRoom));
         }
         setApiWarning(null);
@@ -158,7 +158,7 @@ function AuthenticatedWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isOfflineDemo, t]);
+  }, [user, t]);
 
   const unreadNoticeCount = notices.filter((n) => !n.read).length;
   const pendingRegCount = registrations.filter((r) => r.status === 'pending').length;
@@ -269,11 +269,7 @@ function AuthenticatedWorkspace() {
     navigate(`${rolePrefix}/${section}`);
   };
 
-  const handleSignOut = () => {
-    logout();
-    toast.info(t('auth.loggedOutToast'));
-    navigate('/login', { replace: true });
-  };
+  const handleSignOut = logout;
 
   // Domain state handlers
   const handleAddResident = (newResident: Omit<Resident, 'id'>) => {
@@ -350,8 +346,18 @@ function AuthenticatedWorkspace() {
     }
   };
 
-  const handleAddRoom = (newRoom: Omit<DormRoom, 'id'>) => {
-    setRooms((prev) => [{ ...newRoom, id: String(Date.now()) }, ...prev]);
+  const handleAddRoom = async (newRoom: Omit<DormRoom, 'id'>) => {
+    const roomType = newRoom.roomType.includes('DỊCH VỤ') ? 'SERVICE_2'
+      : newRoom.roomType.includes('MÁY LẠNH') ? 'AC_4' : 'STANDARD_4';
+    const result = await apiClient.post<ApiResponse<{ id: string }>>(API_ENDPOINTS.ROOMS, {
+      buildingCode: newRoom.building.replace(/^Tòa\s+/i, ''),
+      roomCode: newRoom.roomCode.replace(/^Phòng\s+/i, ''),
+      roomType,
+      monthlyPrice: newRoom.monthlyPrice,
+      capacity: newRoom.capacity,
+    });
+    if (!result.data?.id) throw new Error('Missing room ID');
+    await loadRoomsFromApi();
   };
 
   const handleAssignStudentToRoom = (
@@ -580,6 +586,7 @@ function AuthenticatedWorkspace() {
       {
         id: String(Date.now()),
         studentCode: reg.studentCode,
+        ownerUserId: user?.id,
         studentName: reg.studentName,
         preferredBuilding: reg.preferredBuilding,
         roomType: reg.roomType,
@@ -620,30 +627,6 @@ function AuthenticatedWorkspace() {
     );
   };
 
-  const handleMarkInvoicePaid = (id: string) => {
-    setInvoices((prev) =>
-      prev.map((inv) =>
-        inv.id === id
-          ? { ...inv, paidAmount: inv.totalAmount, status: 'paid' }
-          : inv,
-      ),
-    );
-  };
-
-  const handleRecordInvoicePayment = (id: string, amount: number) => {
-    const target = invoices.find((inv) => inv.id === id);
-    if (!target || amount <= 0) return;
-    setInvoices((prev) =>
-      prev.map((inv) => {
-        if (inv.id !== id) return inv;
-        const nextPaid = Math.min(inv.totalAmount, inv.paidAmount + amount);
-        const nextStatus =
-          nextPaid >= inv.totalAmount ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid';
-        return { ...inv, paidAmount: nextPaid, status: nextStatus };
-      }),
-    );
-  };
-
   const handleSendDebtReminder = (invoice: DormInvoice) => {
     const remaining = Math.max(0, invoice.totalAmount - invoice.paidAmount);
     pushSystemNotice(
@@ -660,6 +643,7 @@ function AuthenticatedWorkspace() {
     setTickets((prev) => [
       {
         ...ticket,
+        ownerUserId: user?.id,
         id: String(Date.now()),
         ticketCode: nextCode,
         createdAt: '16/12/2026',
@@ -759,6 +743,7 @@ function AuthenticatedWorkspace() {
       }}
       onSignOut={handleSignOut}
     >
+      <p role="status">{t('auth.previewNotice')}</p>
       {apiWarning && (
         <ConnectionErrorBanner
           title={t('auth.apiOfflineTitle')}
@@ -842,8 +827,6 @@ function AuthenticatedWorkspace() {
                 invoices={invoices}
                 residents={residents}
                 onCreateInvoice={handleCreateInvoice}
-                onMarkPaid={handleMarkInvoicePaid}
-                onRecordPayment={handleRecordInvoicePayment}
                 onSendReminder={handleSendDebtReminder}
               />
             </ProtectedRoute>
@@ -985,7 +968,8 @@ function AuthenticatedWorkspace() {
 
 function AppRoutes() {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <progress />;
 
   return (
     <>
@@ -1000,7 +984,7 @@ function AppRoutes() {
             )
           }
         />
-        <Route path="/*" element={<AuthenticatedWorkspace />} />
+        <Route path="/*" element={user ? <AuthenticatedWorkspace key={user.id} /> : <Navigate to="/login" replace />} />
       </Routes>
       <Toaster
         theme={theme}

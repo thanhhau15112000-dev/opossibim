@@ -3,14 +3,11 @@ import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
   AlertTriangle,
   BellRing,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   Droplets,
   Plus,
   QrCode,
-  Wallet,
   Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -34,8 +31,6 @@ export interface TuitionViewProps {
   invoices: DormInvoice[];
   residents: Resident[];
   onCreateInvoice: (invoice: Omit<DormInvoice, 'id'>) => void;
-  onMarkPaid: (id: string) => void;
-  onRecordPayment?: (id: string, amount: number) => void;
   onSendReminder?: (invoice: DormInvoice) => void;
 }
 
@@ -47,24 +42,13 @@ const invoiceToneMap: Record<InvoiceStatus, BadgeTone> = {
   unpaid: 'danger',
 };
 
-const VIETQR_BANK_ID = 'VCB';
-const VIETQR_ACCOUNT_NO = '1023456789';
-const VIETQR_ACCOUNT_NAME = 'OPOSSIBIM KTX';
-
 const formatVnd = (amount: number) => `${amount.toLocaleString('vi-VN')}đ`;
 
-const buildVietQrUrl = (invoice: DormInvoice) => {
-  const remaining = Math.max(0, invoice.totalAmount - invoice.paidAmount);
-  const addInfo = `KTX ${invoice.invoiceCode}`;
-  return `https://img.vietqr.io/image/${VIETQR_BANK_ID}-${VIETQR_ACCOUNT_NO}-compact2.png?amount=${remaining}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(VIETQR_ACCOUNT_NAME)}`;
-};
 
 export function TuitionView({
   invoices,
   residents,
   onCreateInvoice,
-  onMarkPaid,
-  onRecordPayment,
   onSendReminder,
 }: TuitionViewProps) {
   const { t } = useTranslation();
@@ -77,8 +61,6 @@ export function TuitionView({
 
   // Detail & VietQR Payment Modal
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [partialAmountInput, setPartialAmountInput] = useState('');
-  const [copied, setCopied] = useState(false);
 
   // Create Invoice Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -229,45 +211,6 @@ export function TuitionView({
 
   const handleOpenDetail = (inv: DormInvoice) => {
     setSelectedId(inv.id);
-    const remaining = Math.max(0, inv.totalAmount - inv.paidAmount);
-    setPartialAmountInput(remaining > 0 ? String(remaining) : '');
-  };
-
-  const handleRecordPartialSubmit = () => {
-    if (!selected) return;
-    const remaining = Math.max(0, selected.totalAmount - selected.paidAmount);
-    const amount = Number(partialAmountInput);
-
-    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
-      toast.error(t('billing.errorPaymentRange', { max: formatVnd(remaining) }));
-      return;
-    }
-
-    if (onRecordPayment) {
-      onRecordPayment(selected.id, amount);
-    } else if (amount >= remaining) {
-      onMarkPaid(selected.id);
-    }
-
-    toast.success(
-      t('billing.toastPaymentRecorded', {
-        amount: formatVnd(amount),
-        code: selected.invoiceCode,
-      }),
-    );
-
-    if (amount >= remaining) {
-      setSelectedId(null);
-    } else {
-      setPartialAmountInput(String(remaining - amount));
-    }
-  };
-
-  const handleMarkPaidFull = () => {
-    if (!selected) return;
-    onMarkPaid(selected.id);
-    toast.success(t('billing.toastPaidFull', { code: selected.invoiceCode }));
-    setSelectedId(null);
   };
 
   const handleSendReminderClick = () => {
@@ -279,13 +222,6 @@ export function TuitionView({
         code: selected.invoiceCode,
       }),
     );
-  };
-
-  const handleCopyTransferNote = (text: string) => {
-    void navigator.clipboard?.writeText(text);
-    setCopied(true);
-    toast.success(t('residents.toastCopied', { label: t('billing.qrContent'), value: text }));
-    setTimeout(() => setCopied(false), 1800);
   };
 
   return (
@@ -519,9 +455,6 @@ export function TuitionView({
                 >
                   {t('billing.sendReminder')}
                 </Button>
-                <Button icon={<Wallet size={14} />} onClick={handleMarkPaidFull}>
-                  {t('billing.recordPayment')}
-                </Button>
               </>
             )}
           </>
@@ -533,7 +466,6 @@ export function TuitionView({
           const elecCost = elecUsage * ELECTRIC_UNIT_PRICE;
           const waterCost = waterUsage * WATER_UNIT_PRICE;
           const remaining = Math.max(0, selected.totalAmount - selected.paidAmount);
-          const transferNote = `KTX ${selected.invoiceCode}`;
 
           return (
             <div className="form-grid">
@@ -590,54 +522,6 @@ export function TuitionView({
                 </div>
               </div>
 
-              {/* Dynamic VietQR + Partial Payment input (only when unpaid/partial) */}
-              {remaining > 0 && (
-                <>
-                  <div className="vietqr-compact">
-                    <div className="vietqr-frame vietqr-frame--sm">
-                      <img
-                        src={buildVietQrUrl(selected)}
-                        alt={`VietQR ${selected.invoiceCode}`}
-                        className="vietqr-frame__img vietqr-frame__img--sm"
-                      />
-                    </div>
-                    <div className="stack-col" style={{ gap: 8, flex: 1 }}>
-                      <span className="cell-primary">{t('billing.vietQrTitle')}</span>
-                      <span className="cell-sub">
-                        Vietcombank • {VIETQR_ACCOUNT_NO} ({VIETQR_ACCOUNT_NAME})
-                      </span>
-                      <button
-                        type="button"
-                        className="vietqr-copy-btn"
-                        onClick={() => handleCopyTransferNote(transferNote)}
-                      >
-                        <span className="tabular-nums">{transferNote}</span>
-                        {copied ? <Check size={13} /> : <Copy size={13} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="partial-pay-row">
-                    <Input
-                      id="partial-pay-input"
-                      type="number"
-                      min={1000}
-                      max={remaining}
-                      step={50000}
-                      label={t('billing.partialAmountLabel')}
-                      value={partialAmountInput}
-                      onChange={(e) => setPartialAmountInput(e.target.value)}
-                    />
-                    <Button
-                      variant="secondary"
-                      onClick={handleRecordPartialSubmit}
-                      style={{ alignSelf: 'flex-end' }}
-                    >
-                      {t('billing.recordPartialBtn')}
-                    </Button>
-                  </div>
-                </>
-              )}
             </div>
           );
         })()}

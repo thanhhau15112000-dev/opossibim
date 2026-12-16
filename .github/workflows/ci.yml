@@ -28,7 +28,6 @@ jobs:
       - run: corepack pnpm --filter backend db:generate
       - run: corepack pnpm -r build
       - name: Check D1 migrations and Worker locally
-        if: hashFiles('wrangler.jsonc', 'backend/src/worker.ts', 'backend/d1/*.sql') != ''
         shell: bash
         env:
           WRANGLER_SEND_METRICS: "false"
@@ -47,4 +46,6 @@ jobs:
             echo "$path returned $status (expected 401)"
             test "$status" = 401
           done
+          test "$(curl -sS --max-time 5 -X POST -o /dev/null -w '%{http_code}' "$url/api/rooms")" = 401
+          test "$(curl -sS --max-time 5 -H "Sec-Fetch-Mode: navigate" -o /dev/null -w '%{http_code}' "$url/student/portal")" = 200
       - run: corepack pnpm -r --if-present lint

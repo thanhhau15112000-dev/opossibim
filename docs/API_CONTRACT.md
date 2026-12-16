@@ -61,7 +61,7 @@
 
 ## 2. API mục tiêu của giai đoạn 1 trên Cloudflare Workers
 
-Nhánh staging hiện dùng Express, Prisma và đăng nhập bằng mật khẩu. Các mục dưới đây mô tả yêu cầu khi chuyển sang Workers và D1.
+Worker dùng Express và D1. API mật khẩu của bản PostgreSQL cũ chỉ chạy riêng trên máy phát triển. Danh sách phòng và thao tác tạo phòng trên Worker hiện chỉ dành cho quản lý.
 
 ### Health Check
 | Method | Endpoint | Quyền | Mô tả |
@@ -71,7 +71,7 @@ Nhánh staging hiện dùng Express, Prisma và đăng nhập bằng mật khẩ
 ### Auth & Hồ sơ tài khoản (`/api/auth`)
 | Method | Endpoint | Quyền | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `TECHNICIAN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentProfile` nếu là SV) |
+| `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `TECHNICIAN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentCode` nếu đã có hồ sơ sinh viên) |
 
 Bản Workers không nhận mật khẩu hoặc JWT tự cấp. Cloudflare Access xác minh email bằng OTP. Đăng xuất tại `/cdn-cgi/access/logout`.
 

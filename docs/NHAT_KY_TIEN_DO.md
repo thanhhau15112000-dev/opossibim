@@ -1,5 +1,11 @@
 # NHẬT KÝ TIẾN ĐỘ & CÁC NHIỆM VỤ ĐÃ HOÀN THÀNH — DỰ ÁN OPOSSIBIM (QUẢN LÝ KÝ TÚC XÁ)
 
+## Tích hợp Cloudflare trên nhánh staging
+
+Đã bổ sung mã Worker, xác thực phiên Access và migration D1 cho năm bảng đầu. Cấu hình OTP trực tuyến và kiểm thử ba vai trò trên môi trường triển khai cần được xác nhận riêng. Xem [phạm vi triển khai](DEPLOYMENT.md).
+
+## Nhật ký trước khi chuyển sang Cloudflare
+
 > **Cập nhật lần cuối**: `16/12/2026`  
 > **Vị trí dự án**: `D:\Downloads\opossibim`  
 > **Nhánh làm việc**: `dev` (đã đồng bộ từ `main`)  

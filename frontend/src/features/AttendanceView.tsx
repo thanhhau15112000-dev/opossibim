@@ -88,9 +88,7 @@ export function AttendanceView({
     return residents.find(
       (r) =>
         r.stayStatus === 'staying' &&
-        ((user.studentCode &&
-          r.studentCode.toUpperCase() === user.studentCode.toUpperCase()) ||
-          r.name.toLowerCase() === user.fullName.toLowerCase()),
+        user.studentCode && r.studentCode === user.studentCode,
     );
   }, [isStudent, user, residents]);
 
@@ -119,13 +117,8 @@ export function AttendanceView({
 
   const scopedTickets = useMemo(() => {
     if (!isStudent) return tickets;
-    if (!studentRoomCode) return [];
-    return tickets.filter(
-      (tk) =>
-        tk.roomCode === studentRoomCode ||
-        (user?.fullName && tk.reportedBy === user.fullName),
-    );
-  }, [tickets, isStudent, user, studentRoomCode]);
+    return tickets.filter(ticket => user && ticket.ownerUserId === user.id);
+  }, [tickets, isStudent, user]);
 
   const counts = useMemo(
     () => ({

@@ -1,5 +1,11 @@
 # MASTER PLAN DỰ ÁN OPOSSIBIM - HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ (9 TUẦN)
 
+Kế hoạch hiện hành gồm [9 tuần từ 09/12/2026 đến 09/02/2027](https://docs.google.com/spreadsheets/d/1gz1_GZPAYXdtKZhBaYtgndHM308AMY7CVabESExT9QI/edit?gid=1365176328#gid=1365176328). Hai tuần đầu dành cho thiết kế và môi trường. Tuần 3–7 triển khai phân khu, sơ đồ phòng, tra cứu, lưu trú, thu phí, bảo trì và báo cáo. Tuần 8–9 kiểm thử và bàn giao.
+
+Thiết kế hiện hành dùng [15 bảng](ERD.md), [một khoản thu cho mỗi hóa đơn](SEPAY.md) và [Workers cùng D1](DEPLOYMENT.md).
+
+## Bản lưu kế hoạch trước khi chuyển sang Cloudflare
+
 > Tài liệu này được cập nhật đồng bộ 100% từ file `opossibim MASTER PLAN.xlsx` (sheet chính **`TỔNG THỂ DỰ ÁN`**, cập nhật ngày `16/12/2026`), kèm đối chiếu **Tiến độ thực tế trong codebase** hiện tại (nhánh `dev`).
 >
 > *Lưu ý về 6 sheet phụ trong file Excel* (`TKDA-NL`, `BACKEND`, `FONTEND`, `APP`, `MEDIA`, `Khách hàng`): đây là các sheet mẫu gốc từ template chung, không phải kế hoạch riêng của dự án KTX Opossibim.
