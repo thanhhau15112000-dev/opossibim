@@ -8,7 +8,7 @@
 
 - **Base URL (Dev)**: `http://localhost:3001`
 - **Content-Type**: `application/json`
-- **Authentication**: Header `Authorization: Bearer <accessToken>` (JWT)
+- Worker xác minh JWT từ Cloudflare Access, kiểm tra trạng thái và quyền trong D1 trên từng yêu cầu.
 - **Tham số phân trang chuẩn**: `?page=1&limit=10&search=...`
 
 ### Định dạng JSON thành công (Single Resource)
@@ -59,21 +59,21 @@
 
 ---
 
-## 2. Danh sách Endpoints — Giai đoạn 1 (Đã triển khai)
+## 2. API mục tiêu của giai đoạn 1 trên Cloudflare Workers
+
+Nhánh staging hiện dùng Express, Prisma và đăng nhập bằng mật khẩu. Các mục dưới đây mô tả yêu cầu khi chuyển sang Workers và D1.
 
 ### Health Check
 | Method | Endpoint | Quyền | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Public | Kiểm tra tình trạng API server & kết nối Database |
+| `GET` | `/api/health` | Public | Kiểm tra tiến trình Worker |
 
 ### Auth & Hồ sơ tài khoản (`/api/auth`)
 | Method | Endpoint | Quyền | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | Đăng ký tài khoản Sinh viên (`role = STUDENT`, tự tạo bản ghi `User` + `Student`) |
-| `POST` | `/api/auth/login` | Public | Đăng nhập bằng `email` + `password`, trả về `accessToken` + `user` |
 | `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `TECHNICIAN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentProfile` nếu là SV) |
-| `PATCH` | `/api/auth/profile` | Authenticated | Cập nhật `fullName`, `phone`, `email` cá nhân (có kiểm tra trùng email) |
-| `PATCH` | `/api/auth/change-password` | Authenticated | Đổi mật khẩu (bắt buộc xác thực `currentPassword`) |
+
+Bản Workers không nhận mật khẩu hoặc JWT tự cấp. Cloudflare Access xác minh email bằng OTP. Đăng xuất tại `/cdn-cgi/access/logout`.
 
 ---
 
@@ -82,12 +82,32 @@
 | Nhóm | Prefix | Quyền chính | Endpoints dự kiến |
 | :--- | :--- | :--- | :--- |
 | Sinh viên | `/api/students` | `ADMIN` (CRUD), `STUDENT` (own) | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `PATCH /:id/status` |
-| Tòa nhà | `/api/buildings` | `ADMIN` (CRUD), All (read) | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
-| Phòng | `/api/rooms` | `ADMIN` (CRUD), All (read) | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
-| Giường | `/api/beds` | `ADMIN` (CRUD), All (read) | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| Tòa nhà | `/api/buildings` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| Phòng | `/api/rooms` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| Giường | `/api/beds` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Đơn đăng ký | `/api/registrations` | `STUDENT` (create/own), `ADMIN` (review) | `GET /`, `POST /`, `PATCH /:id/approve`, `PATCH /:id/reject` |
 | Lưu trú | `/api/stays` | `ADMIN` (manage), `STUDENT` (own) | `GET /`, `POST /check-in`, `POST /:id/transfer`, `POST /:id/check-out` |
-| Hóa đơn | `/api/invoices` | `ADMIN` (manage), `STUDENT` (own) | `GET /`, `POST /`, `POST /:id/payments` |
-| Bảo trì | `/api/maintenance` | `STUDENT` (create/own), `ADMIN` (assign), `TECHNICIAN` (update assigned) | `GET /`, `POST /`, `PATCH /:id/assign`, `PATCH /:id/status` |
+| Bảng giá | `/api/utility-rates` | ADMIN đặt giá, sinh viên xem lịch sử | `GET /`, `POST /` |
+| Chỉ số | `/api/utility-readings` | ADMIN chốt, sinh viên xem kỳ liên quan | `GET /`, `POST /` (chỉ số mới sau lần khởi tạo) |
+| Đối soát | `/api/bank-transactions` | ADMIN ghép giao dịch đúng số tiền, ghi lý do | `GET /`, `POST /:id/match` |
+| Hóa đơn | `/api/invoices` | ADMIN phát hành, STUDENT xem hóa đơn cá nhân | `GET /`, `POST /`, `GET /:id/qr` (QR dự kiến) |
+| [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (dự kiến) |
+| Bảo trì | `/api/maintenance` | `STUDENT` (tạo, xem phiếu của mình, đọc phiếu chia sẻ trong phòng đang ở), `ADMIN` (assign), `TECHNICIAN` (update assigned) | `GET /`, `POST /`, `PATCH /:id/assign`, `PATCH /:id/status` |
 | Thông báo | `/api/notifications` | Authenticated (own) | `GET /`, `PATCH /:id/read`, `PATCH /read-all` |
+| Sơ đồ phòng | `/api/rooms/overview` | `ADMIN` | `GET` theo `buildingId`, `floor`, `genderType`, `status` |
+| Tra cứu nơi ở | `/api/students/locations` | `ADMIN` | `GET ?search=...` theo mã hoặc họ tên, trả chỗ ở hiện tại hoặc `null` |
+| Báo cáo | `/api/reports/:type` | `ADMIN` | `GET` xem trước, thêm `format=xlsx` để tải toàn bộ kết quả cùng bộ lọc |
 | Dashboard | `/api/dashboard/summary` | `ADMIN` | `GET /` |
+
+Sinh viên chỉ xem tòa và loại phòng phù hợp khi đăng ký, cùng thông tin chỗ ở của mình. Kỹ thuật viên chỉ xem vị trí cần sửa trên phiếu được giao. Cả hai không được xem danh sách người ở từng giường, tra cứu toàn KTX hoặc xuất báo cáo. Máy chủ trả 403 khi vượt quyền, kể cả khi tải tệp trực tiếp.
+
+`POST /api/stays/:id/transfer` nhận `bedId`, `reason` và `transferDate`. Trả 400 nếu sai khu hoặc ngày không hợp lệ, 409 nếu lần ở đã kết thúc hoặc giường vừa có người nhận. Thành công trả mã lần ở cũ và mới.
+
+Báo cáo `rooms` và `residents` lấy hiện trạng. Báo cáo `movements` và `maintenance` dùng `from`, `to` gồm cả hai ngày theo giờ Việt Nam. Báo cáo `billing` dùng `month=YYYY-MM`. Xem [quy tắc chuyển phòng và báo cáo](LUONG_NGHIEP_VU.md).
+
+Khi tạo phiếu qua `POST /api/maintenance`, `shared_with_room` nhận `true` cho **Sự cố chung** (mặc định khi thiếu trường) hoặc `false` cho **Sự cố riêng**. Giữ nguyên lựa chọn riêng tư và không thay đổi phạm vi các phiếu cũ.
+
+QR chỉ dành cho chủ hóa đơn chưa trả. Xem lại trạng thái bằng `GET /api/invoices/:id` (chủ hóa đơn hoặc quản lý). Máy chủ quyết định số tiền và trạng thái.
+
+- Webhook SePay dùng `id` làm khóa chống trùng. Sau khi lưu hoặc gặp ID đã lưu, trả HTTP 200 với `{"success":true}`. Chữ ký không hợp lệ trả 401. Lỗi lưu tạm thời trả 503 để thử lại.
+- Đối soát thủ công nhận mã hóa đơn và lý do. Nếu giao dịch đã dùng hoặc hóa đơn đã trả, trả 409. Cả hai đường ghi dùng [cùng quy tắc khóa và ghi thu](SEPAY.md).
