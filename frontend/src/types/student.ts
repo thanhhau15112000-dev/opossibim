@@ -42,6 +42,7 @@ export interface DormRoom {
 }
 
 export interface DormRegistration {
+  ownerUserId?: string;
   id: string;
   studentCode: string;
   studentName: string;
@@ -53,6 +54,7 @@ export interface DormRegistration {
 }
 
 export interface DormInvoice {
+  ownerUserId?: string;
   id: string;
   invoiceCode: string;
   period: string;
@@ -70,6 +72,7 @@ export interface DormInvoice {
 }
 
 export interface MaintenanceTicket {
+  ownerUserId?: string;
   id: string;
   ticketCode: string;
   roomCode: string;

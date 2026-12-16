@@ -12,7 +12,7 @@ Minh cần trả 580.000đ. Nếu SePay báo cùng giao dịch hai lần, hệ t
 
 1. **Xác thực.** Kiểm tra chữ ký HMAC-SHA256 trên thời điểm ký và nội dung gốc, giới hạn lệch giờ 5 phút. Chỉ xét tiền vào đúng tài khoản KTX. Không dùng ảnh biên lai làm bằng chứng.
 2. **Chống xử lý lặp (idempotency).** Trong một giao dịch cơ sở dữ liệu, thêm giao dịch theo `sepay_id` duy nhất, lấy từ `id` của SePay. Nếu đã lưu, trả thành công mà không ghi thu hay gửi thông báo lần nữa. Không lọc trùng bằng số tiền hoặc nội dung.
-3. **Khóa khi đối chiếu.** Khóa dòng giao dịch rồi dòng hóa đơn theo cùng thứ tự cho cả webhook và quản lý. Đọc lại trạng thái sau khi khóa. Chỉ ghép giao dịch chưa dùng, đúng một mã hóa đơn chưa trả và đúng số tiền. Nếu không khớp, lưu `REVIEW` để đối soát.
+3. **Đối chiếu trên [D1](DEPLOYMENT.md).** Webhook và quản lý dùng cùng quy tắc ghi có điều kiện. Chỉ ghép giao dịch chưa dùng với đúng một hóa đơn chưa trả, đúng số tiền. Nếu không khớp, lưu `REVIEW` để đối soát. Trong `batch()`, các bước sau chỉ cập nhật hóa đơn và tạo thông báo khi chính lượt xử lý này tạo được khoản thu. Lệnh không ghi dòng nào không tự làm cả lô thất bại.
 4. **Ghi đồng thời.** Tạo khoản thu, đánh dấu giao dịch `MATCHED`, chuyển hóa đơn sang `PAID` và lưu thông báo trong ứng dụng cùng một lần. Hai khóa duy nhất trên [payments](ERD.md) chặn dùng lại giao dịch hoặc thu lại hóa đơn.
 5. **Xác nhận sau khi lưu.** Chỉ báo thành công sau khi cơ sở dữ liệu xác nhận đã lưu, kể cả ca chờ đối soát. Nếu lỗi giữa chừng, hủy toàn bộ thay đổi và trả lỗi để SePay gửi lại.
 

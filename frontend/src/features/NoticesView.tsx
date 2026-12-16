@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { Bell, CheckCheck, Megaphone, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { USER_ROLES } from '@opossibim/shared';
 import { toast } from 'sonner';
+import { useAuth } from '../context/authHelpers';
 import {
   Badge,
   Button,
@@ -34,6 +36,8 @@ export function NoticesView({
   onAddNotice,
 }: NoticesViewProps) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === USER_ROLES.ADMIN;
   const lang = i18n.language === 'en' ? 'en' : 'vi';
   const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 220 });
 
@@ -103,9 +107,11 @@ export function NoticesView({
           >
             {t('notices.markAllRead')}
           </Button>
-          <Button icon={<Plus size={15} />} onClick={() => setModalOpen(true)}>
-            {t('notices.addNotice')}
-          </Button>
+          {isAdmin && (
+            <Button icon={<Plus size={15} />} onClick={() => setModalOpen(true)}>
+              {t('notices.addNotice')}
+            </Button>
+          )}
         </div>
       </div>
 

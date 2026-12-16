@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { GraduationCap, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BRAND_LOGO } from '../../assets';
 import { Avatar, Button } from '../ui';
 import './layout.css';
 
@@ -42,10 +43,10 @@ export function Sidebar<T extends string>({
     <aside className={`app-sidebar ${mobileOpen ? 'app-sidebar--open' : ''}`}>
       <div>
         <div className="app-sidebar__brand">
-          <span className="app-sidebar__brand-icon" aria-hidden="true">
-            <GraduationCap size={24} />
+          <span className="app-sidebar__brand-logo" aria-hidden="true">
+            <img src={BRAND_LOGO} alt={brandName} className="app-sidebar__brand-img" />
           </span>
-          <span>{brandName}</span>
+          <span className="app-sidebar__brand-name">{brandName}</span>
         </div>
 
         <nav className="app-sidebar__nav" aria-label={t('nav.ariaLabel')}>

@@ -16,7 +16,7 @@ Hệ thống gồm **3 vai trò chính**:
 
 | Module / Chức năng | Ban quản lý (`ADMIN`) | Kỹ thuật viên (`TECHNICIAN`) | Sinh viên (`STUDENT`) |
 | :--- | :---: | :---: | :---: |
-| Đăng ký / Đăng nhập / Đổi mật khẩu / Sửa SĐT-Email cá nhân | ✅ | ✅ | ✅ |
+| Đăng nhập bằng OTP và xem hồ sơ cá nhân | Có | Có | Có |
 | Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ | ✅ |
 | Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | ❌ | Chỉ xem hồ sơ bản thân |
 | Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem phòng liên quan sự cố | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
@@ -57,8 +57,10 @@ flowchart TD
     I2 --> I3["Gửi thông báo hoàn tất cho SV"]
 
     G --> J["Yêu cầu Chuyển phòng"]
-    J --> J1["Chọn giường trống mới<br/>-> Mở lại giường cũ<br/>-> Khóa giường mới & Lưu lịch sử"]
-    J1 --> G
+    J --> J1{"Giường mới còn trống và đúng khu?"}
+    J1 -- "Không" --> G
+    J1 -- "Có" --> J2["Cập nhật hai lần ở cùng lúc và thông báo cho sinh viên"]
+    J2 --> G
 
     G --> K["Yêu cầu Trả phòng / Thanh lý"]
     K --> L{"Đã chốt phí, bàn giao và hết nợ?"}
@@ -74,15 +76,14 @@ flowchart TD
 
 - **Tác nhân**: Tất cả vai trò (`ADMIN`, `TECHNICIAN`, `STUDENT`).
 - **Luồng xử lý**:
-  1. Người dùng truy cập trang Đăng nhập (hoặc Đăng ký đối với Sinh viên).
-  2. Backend kiểm tra định dạng dữ liệu (email hợp lệ, mật khẩu đạt yêu cầu, không trùng email/mã SV).
-  3. Đăng nhập thành công -> Backend cấp `JWT` chứa `{ userId, role }` và thông tin hồ sơ cơ bản.
-  4. Frontend lưu phiên đăng nhập, tự động điều hướng theo vai trò:
+  1. Cloudflare Access gửi OTP đến email được phép. Worker kiểm tra chữ ký, nơi phát hành, ứng dụng nhận và hạn của JWT.
+  2. D1 cấp STUDENT cho email mới. Quản lý và kỹ thuật phải được cấp trước. Chặn tài khoản khóa.
+  3. Giao diện lấy phiên qua `/api/auth/me` và điều hướng theo vai trò.
      - `ADMIN` -> `/admin/dashboard`
      - `TECHNICIAN` -> `/technician/maintenance`
      - `STUDENT` -> `/student/portal`
-  5. `ProtectedRoute` chặn mọi thao tác gõ trực tiếp URL thuộc vai trò khác (chuyển hướng về trang mặc định hoặc trang `403`).
-  6. Tại trang **Hồ sơ tài khoản**, người dùng có thể xem thông tin cá nhân, cập nhật SĐT/email liên hệ (có kiểm tra trùng email & định dạng) và đổi mật khẩu (bắt buộc nhập đúng mật khẩu cũ).
+  4. `ProtectedRoute` chặn mọi thao tác gõ trực tiếp URL thuộc vai trò khác (chuyển hướng về trang mặc định hoặc trang `403`).
+  5. Email định danh chỉ đọc. Không lưu mật khẩu hoặc quyền truy cập trong trình duyệt.
 
 ---
 
@@ -124,6 +125,27 @@ stateDiagram-v2
 
 ---
 
+#### 3.1. Phân khu và sơ đồ phòng
+
+Ban quản lý chọn khu nam hoặc nữ cho từng tòa. Với tòa hỗn hợp, mỗi phòng thuộc một khu. Khi đăng ký, sinh viên chỉ thấy lựa chọn phù hợp. Khi nhận hoặc chuyển phòng, hệ thống kiểm tra lại khu. Nếu hồ sơ chưa đủ thông tin để xác định khu, quản lý xác minh trước khi xếp chỗ.
+
+Sơ đồ cho phép lọc theo tòa, tầng, khu và trạng thái. Mỗi phòng hiển thị số người ở, số giường bảo trì và số chỗ có thể nhận thêm. Mở phòng để xem từng giường và sinh viên đang ở.
+
+| Trạng thái | Điều kiện xét theo thứ tự |
+|---|---|
+| Tạm ngưng | Tòa ngừng hoạt động hoặc phòng bảo trì. Vẫn hiển thị người đang ở. |
+| Chưa bố trí giường | Phòng chưa có giường. |
+| Trống | Chưa có người ở và còn giường nhận được. |
+| Còn chỗ | Đã có người ở và còn giường nhận được. |
+| Đầy | Tất cả giường đã có người ở. |
+| Hết chỗ khả dụng | Các giường chưa có người đều đang bảo trì. |
+
+Chỉ đếm giường đã tạo, chưa có người và không bảo trì trong phòng đang nhận người. Giường có người nhưng cần sửa vẫn ghi nhận người ở và hiển thị cảnh báo bảo trì.
+
+#### 3.2. Tra cứu nơi ở
+
+Ban quản lý nhập mã sinh viên hoặc một phần họ tên. Nếu trùng tên, đối chiếu mã sinh viên và khoa. Kết quả hiển thị tòa, tầng, phòng, giường và ngày nhận chỗ. Chọn kết quả để mở đúng giường trên sơ đồ. Hồ sơ không có lần ở đang hiệu lực hiển thị “Không lưu trú”. Phân biệt với “Không tìm thấy hồ sơ”.
+
 ### Luồng 4: Quản lý lưu trú (Nhận phòng – Chuyển phòng – Trả phòng)
 
 - **Tác nhân**: Ban quản lý (`ADMIN`).
@@ -139,12 +161,12 @@ stateDiagram-v2
    - Sơ đồ phòng trên Frontend tự động đồng bộ trạng thái ngay lập tức.
 
 #### 4.2. Chuyển phòng (Transfer)
-1. BQL chọn sinh viên đang ở (`ACTIVE`) và chọn **Giường mới** đang ở trạng thái `AVAILABLE`.
-2. Hệ thống thực hiện trong **1 giao dịch (Transaction)**:
-   - Đóng bản ghi lưu trú cũ (`status = TRANSFERRED`, ghi nhận `check_out` và lý do chuyển) -> lưu lịch sử lưu trú.
-   - Tạo lần ở mới cùng đơn gốc, lưu giá phòng mới. Ngày chuyển chỉ tính cho phòng mới.
-   - Nếu bất kỳ bước nào lỗi, giữ nguyên chỗ cũ.
-   - Sơ đồ tự hiển thị giường cũ trống, giường mới có người.
+1. Ban quản lý tra cứu sinh viên đang ở, ghi lý do và chọn giường khác đúng khu. Trước khi xác nhận, hệ thống hiển thị chỗ cũ, chỗ mới, đơn giá hai phòng và ngày chuyển.
+2. Khi bàn giao, kiểm tra lại lần ở cũ, khu, sức chứa và tình trạng giường mới. Nếu người khác vừa nhận giường, giữ chỗ cũ và yêu cầu chọn lại.
+3. Trong cùng giao dịch, kết thúc lần ở cũ với trạng thái `TRANSFERRED`, lưu lý do và mở lần ở mới theo đơn gốc với giá mới. Nếu có lỗi, hủy toàn bộ thay đổi.
+4. Cập nhật sơ đồ hai phòng, kết quả tra cứu và gửi thông báo cho sinh viên. Phiếu sửa chữa vẫn thuộc phòng ban đầu.
+
+Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ngày 01 đến 15, B203 từ ngày 16 đến 31 nếu Minh ở hết tháng. Hóa đơn tháng 3 có các dòng phí của cả hai phòng, ngày 16 chỉ tính một lần.
 
 #### 4.3. Trả phòng / Thanh lý (Check-out)
 1. BQL chọn sinh viên, chốt phí đến ngày bàn giao và xác nhận bàn giao trước khi thanh lý.
@@ -180,6 +202,8 @@ stateDiagram-v2
 ```
 
 - **Quy tắc nghiệp vụ**:
+  - Khi tạo phiếu, người báo chọn một trong hai **Loại sự cố**. **Sự cố chung** được chọn sẵn (ví dụ quạt trần hỏng). Với **Sự cố riêng** (ví dụ hỏng khóa tủ cá nhân), chỉ người báo được xem trong nhóm sinh viên. Người báo giữ quyền sở hữu kể cả khi chuyển phòng.
+  - Sinh viên khác chỉ được đọc thông tin sự cố chung, tiến độ và kết quả nếu đang ở đúng phòng của phiếu và phiếu được chia sẻ. Không hiển thị thông tin cá nhân người báo. Khi chuyển ra ngoài, người xem mất quyền này. Không cho phép sửa phiếu của người khác.
   - Sinh viên chỉ được gửi phiếu báo hỏng cho **phòng mình đang lưu trú** (nhập tiêu đề, mô tả sự cố, thiết bị hỏng).
   - BQL tiếp nhận phiếu `Mới tạo` và gán cho một tài khoản có role `TECHNICIAN`.
   - Kỹ thuật viên chỉ thấy và chỉ được cập nhật trạng thái các phiếu **được phân công cho chính mình** (`Đang xử lý` -> `Hoàn thành` kèm `ghi chú kết quả`).
@@ -214,6 +238,22 @@ Trang tổng quan cá nhân gom đủ 4 khối thông tin:
 
 ---
 
+### Luồng 8. Xuất báo cáo
+
+Chỉ ban quản lý được tra cứu nơi ở toàn KTX và xuất báo cáo. Quản lý chọn báo cáo, đặt bộ lọc, xem trước rồi tải tệp Excel (.xlsx).
+
+| Báo cáo | Phạm vi và nội dung |
+|---|---|
+| Tình trạng phòng | Theo tòa, tầng và khu tại thời điểm xuất. Tổng hợp số người ở, giường trống có thể nhận và giường bảo trì. |
+| Sinh viên nội trú | Danh sách hiện tại theo tòa và phòng, gồm mã sinh viên, họ tên, khoa, giường và ngày nhận. |
+| Biến động lưu trú | Theo khoảng ngày. Ghi nhận lần đầu nhận phòng, chuyển chỗ và trả phòng. Một lần chuyển chỉ tính một sự kiện, ghi cả nơi đi và nơi đến. |
+| Thu phí và công nợ | Theo tháng hóa đơn. Tổng phải thu, đã thu và còn nợ tại thời điểm xuất. Mỗi hóa đơn tính một lần, kể cả khi sinh viên chuyển phòng. Khoản chờ đối soát chưa tính vào số đã thu. |
+| Bảo trì | Theo ngày tạo và tòa. Thống kê phiếu theo trạng thái hiện tại, giữ nguyên phòng phát sinh. |
+
+Tệp ghi thời điểm xuất, điều kiện lọc và toàn bộ kết quả trên mọi trang. Nếu không có dữ liệu, hiển thị thông báo và giữ bộ lọc. Báo cáo tổng hợp không kèm danh sách cá nhân. Khi xuất tên hoặc mã do người dùng nhập, lưu dưới dạng văn bản để bảng tính không thực thi công thức.
+
+---
+
 ## 4. Tổng hợp Ràng buộc dữ liệu & Edge Cases bắt buộc kiểm soát
 
 Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫn Database** (phục vụ mục *Ràng buộc dữ liệu* GĐ1 và *Nghiệm thu Edge Cases* GĐ3):
@@ -228,5 +268,5 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 | 6 | Trả phòng khi sinh viên vẫn còn công nợ hóa đơn | Tính tổng `remaining_debt` của sinh viên; nếu `> 0` từ chối trả phòng | `400` |
 | 7 | BQL từ chối đơn đăng ký nhưng bỏ trống lý do | Validate bắt buộc `reject_reason` không rỗng khi `status === 'REJECTED'` | `400` |
 | 8 | Sinh viên cố truy cập API quản trị hoặc sửa ID xem dữ liệu SV khác | Middleware `requireRole` + kiểm tra `resource.studentId === req.user.studentId` | `403` |
-| 9 | Token hết hạn hoặc không hợp lệ | Middleware `authenticateJWT` chặn và trả lỗi chuẩn | `401` |
+| 9 | Token hết hạn hoặc không hợp lệ | Middleware Access chặn và trả lỗi chuẩn | `401` |
 | 10 | Nhận chuyển khoản vượt số còn nợ | Giữ nguyên giao dịch để [đối soát](SEPAY.md), không tự trừ nợ | Chờ đối soát |

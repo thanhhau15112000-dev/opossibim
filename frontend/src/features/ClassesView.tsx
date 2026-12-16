@@ -48,7 +48,7 @@ export interface ClassesViewProps {
   rooms: DormRoom[];
   residents: Resident[];
   registrations: DormRegistration[];
-  onAddRoom: (room: Omit<DormRoom, 'id'>) => void;
+  onAddRoom: (room: Omit<DormRoom, 'id'>) => Promise<void>;
   onAssignStudent?: (roomId: string, studentName: string, bedCode: string) => void;
   onToggleMaintenance?: (roomId: string) => void;
   onUpdateRoom?: (
@@ -243,11 +243,11 @@ export function ClassesView({
     }
   };
 
-  const handleSaveRoom = (e: React.FormEvent) => {
+  const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!roomCode.trim()) return;
     const cap = Math.max(1, Math.min(8, Number(capacity) || 4));
-    const price = Math.max(0, Number(monthlyPrice) || 800000);
+    const price = Math.max(0, monthlyPrice.trim() ? Number(monthlyPrice) : 800000);
     const amenities = ROOM_TYPE_PRESETS[roomType]?.amenities ?? ['Giường tầng', 'Wi-Fi'];
 
     if (editingRoom) {
@@ -261,17 +261,22 @@ export function ClassesView({
       });
       toast.success(t('rooms.toastUpdated', { room: roomCode.trim() }));
     } else {
-      onAddRoom({
-        building,
-        roomCode: roomCode.trim(),
-        roomType,
-        monthlyPrice: price,
-        amenities,
-        status: 'available',
-        capacity: cap,
-        occupied: 0,
-        occupants: [],
-      });
+      try {
+        await onAddRoom({
+          building,
+          roomCode: roomCode.trim(),
+          roomType,
+          monthlyPrice: price,
+          amenities,
+          status: 'available',
+          capacity: cap,
+          occupied: 0,
+          occupants: [],
+        });
+      } catch {
+        toast.error(t('rooms.createFailed'));
+        return;
+      }
       toast.success(t('rooms.toastCreated', { room: roomCode.trim(), capacity: cap }));
     }
 

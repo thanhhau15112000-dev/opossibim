@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm --filter backend db:generate
+      - run: corepack pnpm -r build
+      - name: Check D1 migrations and Worker locally
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          wrangler=(npx --yes wrangler@4.162.0)
+          "${wrangler[@]}" d1 migrations apply DB --local
+          setsid "${wrangler[@]}" dev --local --ip 127.0.0.1 --port 8787 &
+          pid=$!
+          trap 'kill -- "-$pid" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8787
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 --max-time 5 "$url/api/health" |
+            node -e "const data = require('fs').readFileSync(0, 'utf8'); require('assert').strictEqual(JSON.parse(data).status, 'ok')"
+          for path in /api/auth/me /api/rooms; do
+            status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$url$path")
+            echo "$path returned $status (expected 401)"
+            test "$status" = 401
+          done
+          test "$(curl -sS --max-time 5 -X POST -o /dev/null -w '%{http_code}' "$url/api/rooms")" = 401
+          test "$(curl -sS --max-time 5 -H "Sec-Fetch-Mode: navigate" -o /dev/null -w '%{http_code}' "$url/student/portal")" = 200
+      - run: corepack pnpm -r --if-present lint

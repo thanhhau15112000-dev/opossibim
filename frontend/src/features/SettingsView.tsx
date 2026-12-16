@@ -1,39 +1,36 @@
 import { useRef, useState } from 'react';
 import {
   Camera,
-  Eye,
-  EyeOff,
-  Lock,
   Save,
   SlidersHorizontal,
   UserCheck,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { USER_ROLES } from '@opossibim/shared';
 import { toast } from 'sonner';
+import { useAuth } from '../context/authHelpers';
 import { Avatar, Badge, Button, Card, Input } from '../components/ui';
 import { ELECTRIC_UNIT_PRICE, WATER_UNIT_PRICE } from '../data/mockData';
 import './features.css';
 
 export function SettingsView() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === USER_ROLES.ADMIN;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const nameParts = (user?.fullName ?? 'Nguyễn Minh Quân').trim().split(/\s+/);
+  const initialLast = nameParts[0] ?? 'Nguyễn';
+  const initialFirst = nameParts.slice(1).join(' ') || 'Minh Quân';
+
   // Profile state
-  const [firstName, setFirstName] = useState('Minh Quân');
-  const [lastName, setLastName] = useState('Nguyễn');
-  const [phone, setPhone] = useState('0908 112 233');
-  const [email, setEmail] = useState('bql.ktx@opossibim.edu.vn');
+  const [firstName, setFirstName] = useState(initialFirst);
+  const [lastName, setLastName] = useState(initialLast);
+  const [phone, setPhone] = useState(user?.phone ?? '0908 112 233');
+  const email = user?.email ?? '';
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
   const [profileSaved, setProfileSaved] = useState(false);
-
-  // Security / Password state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [pwError, setPwError] = useState<string | null>(null);
 
   // Operations & Pricing state
   const [electricPrice, setElectricPrice] = useState(String(ELECTRIC_UNIT_PRICE));
@@ -74,27 +71,6 @@ export function SettingsView() {
     toast.success(t('settings.toastProfileSaved'));
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPassword) {
-      setPwError(t('settings.errCurrentPwRequired'));
-      return;
-    }
-    if (newPassword.length < 6) {
-      setPwError(t('settings.errNewPwMin'));
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwError(t('settings.errConfirmPwMismatch'));
-      return;
-    }
-
-    setPwError(null);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    toast.success(t('settings.toastPasswordChanged'));
-  };
 
   const handleSaveOperations = (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,11 +167,7 @@ export function SettingsView() {
                   type="email"
                   label={t('settings.email')}
                   value={email}
-                  onChange={(e) => {
-                    setProfileSaved(false);
-                    setProfileErrors((prev) => ({ ...prev, email: '' }));
-                    setEmail(e.target.value);
-                  }}
+                  readOnly
                 />
                 {profileErrors.email && (
                   <span className="field-error">{profileErrors.email}</span>
@@ -206,7 +178,13 @@ export function SettingsView() {
             <Input
               id="acc-role"
               label={t('settings.role')}
-              value={t('settings.roleValue')}
+              value={
+                isAdmin
+                  ? t('settings.roleValue')
+                  : user?.role === USER_ROLES.TECHNICIAN
+                    ? t('auth.roleTech')
+                    : t('auth.roleStudent')
+              }
               disabled
             />
 
@@ -223,85 +201,12 @@ export function SettingsView() {
           </form>
         </Card>
 
-        {/* Security / Change Password Card */}
-        <Card className="settings-card-full">
-          <div className="section-head section-head--flush">
-            <div className="stack-row" style={{ gap: 8 }}>
-              <Lock size={18} className="settings-head-icon" />
-              <h2 className="section-title">{t('settings.securityTitle')}</h2>
-            </div>
-          </div>
-
-          <form className="form-grid" onSubmit={handleChangePassword}>
-            <div className="password-field">
-              <Input
-                id="pw-current"
-                type={showCurrentPw ? 'text' : 'password'}
-                label={t('settings.currentPassword')}
-                value={currentPassword}
-                onChange={(e) => {
-                  setPwError(null);
-                  setCurrentPassword(e.target.value);
-                }}
-              />
-              <button
-                type="button"
-                className="password-field__toggle"
-                onClick={() => setShowCurrentPw((p) => !p)}
-                aria-label="Toggle password visibility"
-              >
-                {showCurrentPw ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-
-            <div className="settings-grid-2">
-              <div className="password-field">
-                <Input
-                  id="pw-new"
-                  type={showNewPw ? 'text' : 'password'}
-                  label={t('settings.newPassword')}
-                  value={newPassword}
-                  onChange={(e) => {
-                    setPwError(null);
-                    setNewPassword(e.target.value);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="password-field__toggle"
-                  onClick={() => setShowNewPw((p) => !p)}
-                  aria-label="Toggle password visibility"
-                >
-                  {showNewPw ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-
-              <Input
-                id="pw-confirm"
-                type={showNewPw ? 'text' : 'password'}
-                label={t('settings.confirmPassword')}
-                value={confirmPassword}
-                onChange={(e) => {
-                  setPwError(null);
-                  setConfirmPassword(e.target.value);
-                }}
-              />
-            </div>
-
-            {pwError && <span className="field-error">{pwError}</span>}
-
-            <div className="settings-footer">
-              <Button type="submit" variant="secondary" icon={<Lock size={14} />}>
-                {t('settings.updatePasswordBtn')}
-              </Button>
-            </div>
-          </form>
-        </Card>
       </div>
 
-      {/* Right Column: Dorm Operations & Utility Pricing Config */}
-      <div className="settings-col">
-        <Card className="settings-card-full">
+      {/* Right Column: Dorm Operations (ADMIN only) */}
+      {isAdmin && (
+        <div className="settings-col">
+          <Card className="settings-card-full">
           <div className="section-head section-head--flush">
             <div className="stack-row" style={{ gap: 8 }}>
               <SlidersHorizontal size={18} className="settings-head-icon" />
@@ -402,7 +307,8 @@ export function SettingsView() {
             </div>
           </form>
         </Card>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

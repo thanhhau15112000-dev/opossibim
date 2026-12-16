@@ -31,7 +31,6 @@ erDiagram
     users {
         uuid id PK
         string email UK
-        string password_hash
         string full_name
         string role
         bool is_active
@@ -53,6 +52,8 @@ erDiagram
     rooms {
         uuid id PK
         uuid building_id FK
+        int floor
+        string gender_type "MALE hoặc FEMALE, bắt buộc khi tòa MIXED"
         string room_code
         string room_type
         int capacity
@@ -150,6 +151,7 @@ erDiagram
         uuid id PK
         uuid room_id FK
         uuid reporter_id FK
+        bool shared_with_room "default true"
         uuid assigned_technician_id FK "nullable"
         string title
         string description
@@ -170,6 +172,8 @@ erDiagram
 
 ## Ràng buộc khi triển khai
 
+- **Phân khu.** Phòng kế thừa khu nam hoặc nữ của tòa. Tòa hỗn hợp phân khu theo phòng. Kiểm tra khu với hồ sơ khi nhận và chuyển phòng. Không đổi khu nếu mâu thuẫn với người đang ở.
+- **Tra cứu.** Từ mã sinh viên hoặc họ tên, tìm lần ở đang hiệu lực rồi nối giường, phòng và tòa. Không lưu thêm địa chỉ phòng hiện tại trong hồ sơ sinh viên.
 - **Chỗ ở.** Mã phòng duy nhất trong tòa, mã giường duy nhất trong phòng. Số giường không vượt sức chứa. Giường đã có lịch sử không đổi phòng. Phòng hoặc giường bảo trì không nhận người mới.
 - **Lưu trú.** Đơn đã duyệt thuộc đúng sinh viên. Một đơn có thể có nhiều lần ở. Các khoảng ở của cùng sinh viên hoặc cùng giường không chồng nhau. Chuyển giường trong một giao dịch, giữ giá tại ngày nhận từng giường. Suy ra giường có người và phòng đầy từ các lần ở đang hiệu lực.
 - **Điện nước.** Một bảng giá chung cho mỗi ngày hiệu lực, giữ nguyên bản đã dùng. Các khoảng ghi của một phòng nối tiếp, không chồng nhau. Chốt khi hết tháng, đổi giá hoặc trả phòng. Chỉ số đầu bằng số cuối trước đó, số mới không giảm.

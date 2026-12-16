@@ -2,7 +2,7 @@
 
 Minh đăng ký ở KTX, nhận giường A101-03 rồi chuyển sang B203. Khi Minh trả phòng, ban quản lý cần biết Minh còn nợ khoản nào ở cả hai phòng. Mỗi lần đổi giường phải giữ được lịch sử ở, hóa đơn và khoản đã đóng.
 
-## Bốn tình huống dùng để nghiệm thu
+## Các tình huống dùng để nghiệm thu
 
 | Tình huống | Kết quả cần thấy |
 |---|---|
@@ -10,6 +10,9 @@ Minh đăng ký ở KTX, nhận giường A101-03 rồi chuyển sang B203. Khi 
 | Minh chuyển phòng, đóng phí rồi trả phòng | Nếu giường mới không còn trống, Minh vẫn ở A101. Khi chuyển thành công, hóa đơn cũ vẫn tra được. Chỉ kết thúc lưu trú sau khi chốt phí cuối kỳ, hết nợ và xác nhận bàn giao. |
 | Minh báo quạt hỏng tại A101 | Quản lý giao việc. Kỹ thuật viên được giao ghi kết quả. Minh nhận thông báo. Phiếu vẫn thuộc A101 kể cả khi Minh đã chuyển đi. |
 | Quản lý mở bảng tổng quan | Chọn số giường trống, đơn chờ, nợ hoặc sự cố để xem danh sách khớp cùng bộ lọc. Phiếu đã giao nhưng chưa sửa vẫn tính là việc tồn. |
+| Quản lý tìm chỗ cho Minh | Chỉ chọn được giường còn nhận người trong khu phù hợp. Phòng có 6 giường, 4 người ở và 1 giường bảo trì chỉ còn 1 chỗ. |
+| Quản lý tra mã sinh viên sau khi chuyển phòng | Kết quả dẫn tới giường mới tại B203. A101 chỉ xuất hiện trong lịch sử. |
+| Quản lý xuất báo cáo | Số liệu trong tệp khớp với toàn bộ danh sách đã lọc, kể cả các trang sau. |
 
 ## Cách tính khoản phải đóng
 

@@ -1402,6 +1402,164 @@
   }
 }
 
+/* Auth Login/Register Page & 403 Forbidden View */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-bg-canvas);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.auth-card__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.auth-card__logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+.auth-card__title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.auth-card__subtitle {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.auth-error-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-status-danger-text);
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-demo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-demo-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.auth-offline-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-canvas);
+  border: 1px dashed var(--color-border-strong);
+}
+
+.forbidden-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.forbidden-card {
+  max-width: 440px;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.forbidden-card__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.forbidden-card__title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.forbidden-card__desc {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* Student 3-Step Maintenance Progress Tracker */
+.student-stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.student-stepper__step {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.student-stepper__step--active {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+.student-stepper__step--done {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.student-stepper__sep {
+  font-size: 11px;
+  color: var(--color-text-subtle);
+}
+
 @media (max-width: 1180px) {
   .kpi-grid,
   .classes-grid {

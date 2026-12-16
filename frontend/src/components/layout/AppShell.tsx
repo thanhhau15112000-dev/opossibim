@@ -18,6 +18,7 @@ export interface AppShellProps<T extends string> {
     name: string;
     role: string;
   };
+  onSignOut?: () => void;
   children: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function AppShell<T extends string>({
   theme,
   onToggleTheme,
   user,
+  onSignOut,
   children,
 }: AppShellProps<T>) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -57,6 +59,7 @@ export function AppShell<T extends string>({
           setMobileOpen(false);
         }}
         user={user}
+        onSignOut={onSignOut}
         mobileOpen={mobileOpen}
       />
 

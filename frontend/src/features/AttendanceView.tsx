@@ -8,11 +8,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { USER_ROLES } from '@opossibim/shared';
 import { toast } from 'sonner';
+import { useAuth } from '../context/authHelpers';
 import {
   Badge,
   Button,
   Card,
+  EmptyState,
   Input,
   Modal,
   SegmentedTabs,
@@ -25,12 +28,14 @@ import type {
   MaintenancePriority,
   MaintenanceStatus,
   MaintenanceTicket,
+  Resident,
 } from '../types/student';
 import './features.css';
 
 export interface AttendanceViewProps {
   tickets: MaintenanceTicket[];
   rooms: DormRoom[];
+  residents?: Resident[];
   onCreateTicket: (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
   ) => void;
@@ -64,20 +69,37 @@ const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất
 export function AttendanceView({
   tickets,
   rooms,
+  residents = [],
   onCreateTicket,
   onAssignTicket,
   onCompleteTicket,
 }: AttendanceViewProps) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const lang = i18n.language === 'en' ? 'en' : 'vi';
   const [tbodyRef] = useAutoAnimate<HTMLTableSectionElement>({ duration: 220 });
+
+  const isAdmin = user?.role === USER_ROLES.ADMIN;
+  const isTechnician = user?.role === USER_ROLES.TECHNICIAN;
+  const isStudent = user?.role === USER_ROLES.STUDENT;
+
+  const myStudentResident = useMemo(() => {
+    if (!isStudent || !user) return undefined;
+    return residents.find(
+      (r) =>
+        r.stayStatus === 'staying' &&
+        user.studentCode && r.studentCode === user.studentCode,
+    );
+  }, [isStudent, user, residents]);
+
+  const studentRoomCode = myStudentResident?.roomCode ?? '';
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // Create Ticket Modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [roomCode, setRoomCode] = useState('A-101');
-  const [reportedBy, setReportedBy] = useState('Nguyễn Minh Anh');
+  const [roomCode, setRoomCode] = useState(studentRoomCode || 'A-101');
+  const [reportedBy, setReportedBy] = useState(user?.fullName ?? 'Nguyễn Minh Anh');
   const [category, setCategory] = useState('Điện');
   const [equipment, setEquipment] = useState('');
   const [description, setDescription] = useState('');
@@ -93,27 +115,32 @@ export function AttendanceView({
   const [resolutionNote, setResolutionNote] = useState('');
   const [repairCost, setRepairCost] = useState('0');
 
+  const scopedTickets = useMemo(() => {
+    if (!isStudent) return tickets;
+    return tickets.filter(ticket => user && ticket.ownerUserId === user.id);
+  }, [tickets, isStudent, user]);
+
   const counts = useMemo(
     () => ({
-      all: tickets.length,
-      new: tickets.filter((tk) => tk.status === 'new').length,
-      in_progress: tickets.filter(
+      all: scopedTickets.length,
+      new: scopedTickets.filter((tk) => tk.status === 'new').length,
+      in_progress: scopedTickets.filter(
         (tk) => tk.status === 'in_progress' || tk.status === 'assigned',
       ).length,
-      completed: tickets.filter((tk) => tk.status === 'completed').length,
+      completed: scopedTickets.filter((tk) => tk.status === 'completed').length,
     }),
-    [tickets],
+    [scopedTickets],
   );
 
   const visibleTickets = useMemo(() => {
-    return tickets.filter((tk) => {
+    return scopedTickets.filter((tk) => {
       if (statusFilter === 'all') return true;
       if (statusFilter === 'in_progress') {
         return tk.status === 'in_progress' || tk.status === 'assigned';
       }
       return tk.status === statusFilter;
     });
-  }, [tickets, statusFilter]);
+  }, [scopedTickets, statusFilter]);
 
   const roomOptions = useMemo(() => {
     const codes = Array.from(
@@ -128,9 +155,13 @@ export function AttendanceView({
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!equipment.trim() || !description.trim()) return;
+    const effectiveRoom = isStudent ? studentRoomCode : roomCode.trim();
+    const effectiveReporter = isStudent
+      ? (user?.fullName ?? 'Sinh viên')
+      : reportedBy.trim() || 'Ban quản lý KTX';
     onCreateTicket({
-      roomCode: roomCode.trim(),
-      reportedBy: reportedBy.trim() || 'Ban quản lý KTX',
+      roomCode: effectiveRoom,
+      reportedBy: effectiveReporter,
       category,
       equipment: equipment.trim(),
       description: description.trim(),
@@ -139,7 +170,7 @@ export function AttendanceView({
     toast.success(
       t('maintenance.toastCreated', {
         equipment: equipment.trim(),
-        room: roomCode.trim(),
+        room: effectiveRoom,
       }),
     );
     setEquipment('');
@@ -175,6 +206,15 @@ export function AttendanceView({
     setCompleteTarget(null);
   };
 
+  if (isStudent && !studentRoomCode) {
+    return (
+      <EmptyState
+        title={t('studentPortal.noRoomMaintenanceTitle')}
+        description={t('studentPortal.noRoomMaintenanceDesc')}
+      />
+    );
+  }
+
   return (
     <>
       <div className="section-head section-head--flush room-toolbar">
@@ -198,9 +238,11 @@ export function AttendanceView({
           ]}
         />
 
-        <Button icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
-          {t('maintenance.createTicket')}
-        </Button>
+        {!isTechnician && (
+          <Button icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
+            {t('maintenance.createTicket')}
+          </Button>
+        )}
       </div>
 
       <Card className="ui-table-card">
@@ -212,7 +254,9 @@ export function AttendanceView({
                 <th>{t('maintenance.colEquipment')}</th>
                 <th>{t('maintenance.colTechnician')}</th>
                 <th>{t('maintenance.colStatus')}</th>
-                <th style={{ textAlign: 'right' }}>{t('maintenance.colAction')}</th>
+                <th style={{ textAlign: 'right' }}>
+                  {isStudent ? t('maintenance.colTracking') : t('maintenance.colAction')}
+                </th>
               </tr>
             </thead>
             <tbody ref={tbodyRef}>
@@ -225,7 +269,16 @@ export function AttendanceView({
               ) : (
                 visibleTickets.map((tk) => {
                   const prio: MaintenancePriority = tk.priority ?? 'medium';
-                  return (
+                  if (isStudent && !studentRoomCode) {
+    return (
+      <EmptyState
+        title={t('studentPortal.noRoomMaintenanceTitle')}
+        description={t('studentPortal.noRoomMaintenanceDesc')}
+      />
+    );
+  }
+
+  return (
                     <tr key={tk.id}>
                       <td>
                         <div className="stack-col" style={{ gap: 5 }}>
@@ -298,21 +351,53 @@ export function AttendanceView({
                       </td>
 
                       <td style={{ textAlign: 'right' }}>
-                        {tk.status === 'completed' ? (
+                        {isStudent ? (
+                          <div className="student-stepper" aria-label={t('maintenance.colTracking')}>
+                            <span className="student-stepper__step student-stepper__step--done">
+                              1. {t('maintenance.stepReceived')}
+                            </span>
+                            <span className="student-stepper__sep">→</span>
+                            <span
+                              className={`student-stepper__step ${
+                                tk.status === 'in_progress' || tk.status === 'assigned'
+                                  ? 'student-stepper__step--active'
+                                  : tk.status === 'completed'
+                                    ? 'student-stepper__step--done'
+                                    : ''
+                              }`}
+                            >
+                              2. {t('maintenance.stepFixing')}
+                            </span>
+                            <span className="student-stepper__sep">→</span>
+                            <span
+                              className={`student-stepper__step ${
+                                tk.status === 'completed'
+                                  ? 'student-stepper__step--done'
+                                  : ''
+                              }`}
+                            >
+                              3. {t('maintenance.stepDone')}
+                            </span>
+                          </div>
+                        ) : tk.status === 'completed' ? (
                           <span className="cell-sub">—</span>
                         ) : tk.status === 'new' ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            icon={<UserCheck size={14} />}
-                            onClick={() => {
-                              setSelectedTech(TECHNICIANS[0]);
-                              setAssignNote('');
-                              setAssignTarget(tk);
-                            }}
-                          >
-                            {t('maintenance.assignBtn')}
-                          </Button>
+                          isAdmin ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              icon={<UserCheck size={14} />}
+                              onClick={() => {
+                                setSelectedTech(TECHNICIANS[0]);
+                                setAssignNote('');
+                                setAssignTarget(tk);
+                              }}
+                            >
+                              {t('maintenance.assignBtn')}
+                            </Button>
+                          ) : (
+                            <span className="cell-sub">{t('maintenance.waitingAdminAssign')}</span>
+                          )
                         ) : (
                           <Button
                             size="sm"
@@ -449,13 +534,22 @@ export function AttendanceView({
       >
         <form id="create-ticket-form" className="form-grid" onSubmit={handleCreateSubmit}>
           <div className="settings-grid-2">
-            <Select
-              id="tk-room"
-              label={t('maintenance.fieldRoom')}
-              value={roomCode}
-              onChange={(e) => setRoomCode(e.target.value)}
-              options={roomOptions}
-            />
+            {isStudent ? (
+              <Input
+                id="tk-room"
+                label={t('maintenance.fieldRoom')}
+                value={`${t('maintenance.fieldRoom')} ${studentRoomCode}`}
+                disabled
+              />
+            ) : (
+              <Select
+                id="tk-room"
+                label={t('maintenance.fieldRoom')}
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value)}
+                options={roomOptions}
+              />
+            )}
             <Select
               id="tk-category"
               label={t('maintenance.fieldCategory')}
@@ -471,8 +565,9 @@ export function AttendanceView({
             <Input
               id="tk-reporter"
               label={t('maintenance.fieldReporter')}
-              value={reportedBy}
+              value={isStudent ? (user?.fullName ?? '') : reportedBy}
               onChange={(e) => setReportedBy(e.target.value)}
+              disabled={isStudent}
               required
             />
             <Select

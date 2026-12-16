@@ -1,43 +1,15 @@
-# opossibim
+# Opossibim · Quản lý ký túc xá
 
-Full-stack **pnpm Workspaces Monorepo** gồm `frontend` (Client), `admin` (Admin), `backend` (API) và `packages/shared`.
+Một ứng dụng React phục vụ ban quản lý, sinh viên và kỹ thuật viên. Cloudflare Workers phân phối giao diện và chạy Express tại `/api`. Worker xác minh phiên Cloudflare Access và đọc vai trò trong D1.
 
-## Cấu trúc thư mục
+## Chạy thử
 
-- `backend/` — Node.js + Express + TypeScript (mặc định cổng `3001`)
-- `frontend/` — Client React 19 + Vite 8 + TypeScript (cổng `5173`, proxy `/api` → `3001`)
-- `admin/` — Admin React 19 + Vite 8 + TypeScript (cổng `5174`, proxy `/api` → `3001`)
-- `packages/shared/` (`@opossibim/shared`) — TypeScript types, hằng số và API client dùng chung
-- [Tổng quan nghiệp vụ KTX](docs/TONG_QUAN.md) · [Thanh toán SePay](docs/SEPAY.md)
-- `docs/` — Tài liệu Master Plan (`MASTER_PLAN.md`) và thiết kế Luồng nghiệp vụ (`LUONG_NGHIEP_VU.md`)
+Dùng Node.js 24 và phiên bản pnpm trong `package.json`. Xem [hướng dẫn chạy Worker và tạo D1 cục bộ](docs/DEPLOYMENT.md). Khi chưa xác thực, trang đăng nhập cho phép thử lại hoặc đổi tài khoản. Bản triển khai không có tài khoản mẫu.
 
-## Cài đặt & Chạy dự án
+## Phạm vi
 
-### Cài đặt toàn bộ dependencies ở thư mục gốc
+- Worker cung cấp kiểm tra tình trạng dịch vụ, hồ sơ phiên đăng nhập và chức năng xem, tạo phòng cho ban quản lý.
+- Các màn hình lưu trú, hóa đơn và sửa chữa đang ở mức mô phỏng. Xem [kế hoạch 9 tuần](docs/MASTER_PLAN.md) và [nhật ký tiến độ](docs/NHAT_KY_TIEN_DO.md).
+- `admin/` và máy chủ PostgreSQL cũ được giữ để đối chiếu. Lệnh `pnpm dev` chạy bộ ứng dụng cũ, không dùng để kiểm thử xác thực Access.
 
-```bash
-pnpm install
-```
-
-### Chạy song song toàn bộ hệ thống (`backend` + `frontend` + `admin`)
-
-```bash
-pnpm dev
-```
-
-Hoặc chạy riêng từng phần:
-
-```bash
-pnpm dev:api     # http://localhost:3001
-pnpm dev:client  # http://localhost:5173
-pnpm dev:admin   # http://localhost:5174
-```
-
-### Build, Typecheck & Lint
-
-```bash
-pnpm build       # Build @opossibim/shared, frontend và admin
-pnpm build:all   # Build toàn bộ workspace (gồm cả backend)
-pnpm typecheck   # Kiểm tra TypeScript toàn workspace
-pnpm lint        # Kiểm tra ESLint toàn workspace
-```
+[Tổng quan](docs/TONG_QUAN.md) · [Nghiệp vụ](docs/LUONG_NGHIEP_VU.md) · [ERD](docs/ERD.md) · [API](docs/API_CONTRACT.md) · [SePay](docs/SEPAY.md)
