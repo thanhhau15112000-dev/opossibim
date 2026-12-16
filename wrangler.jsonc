@@ -39,7 +39,21 @@
           "database_id": "222b0234-4a02-4d74-83a6-e1555e43b7c9",
           "migrations_dir": "backend/d1"
         }
-      ]
+      ],
+      "observability": {
+        "enabled": true,
+        "logs": {
+          "enabled": true,
+          "invocation_logs": true
+        }
+      }
+    }
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
     }
   }
 }

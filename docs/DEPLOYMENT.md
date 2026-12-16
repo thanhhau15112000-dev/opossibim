@@ -18,7 +18,7 @@ Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò 
 
 ## Phạm vi D1 so với ERD
 
-Migration đầu tạo `users`, `students`, `buildings`, `rooms` và `beds`. Chưa có giới tính và khoa của sinh viên, quy định phân khu của tòa và phòng. Số người ở hiện bằng 0 vì chưa có dữ liệu lưu trú.
+Migration đầu tạo `users`, `students`, `buildings`, `rooms` và `beds`. Migration 0002 bổ sung phân khu, giới tính, khoa và mười bảng nghiệp vụ. API phòng đếm các lần lưu trú đang hoạt động.
 
 Mười bảng còn lại gồm `registrations`, `stays`, `utility_rates`, `utility_readings`, `invoices`, `invoice_items`, `bank_transactions`, `payments`, `maintenance_requests` và `notifications`. Chưa dùng dữ liệu mô phỏng để nghiệm thu các nghiệp vụ này.
 
@@ -34,3 +34,7 @@ Staging dùng `corepack pnpm --filter frontend build:staging` và `frontend/dist
 | Thử nghiệm | opossibim-staging | `--env staging` |
 
 Chạy `npx wrangler@4.162.0 d1 migrations apply DB --remote` rồi `npx wrangler@4.162.0 deploy` với cùng tham số môi trường. Cấu hình Access riêng cho từng hostname.
+
+## Vận hành
+
+GitHub Actions triển khai sau khi kiểm tra thành công trên nhánh tương ứng. Bật Worker Logs ở cả hai môi trường. Thay token Editor trước 16/03/2027. Áp dụng migration D1 riêng trước khi phát hành mã phụ thuộc schema mới. Chỉ dùng backend/seed-staging.sql trên opossibim-staging.

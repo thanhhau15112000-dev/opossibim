@@ -56,13 +56,16 @@ app.get('/api/rooms', async (_req, res) => {
     SELECT r.id, b.code AS buildingCode, b.name AS buildingName,
       r.room_code AS roomCode, r.room_type AS roomType, r.floor,
       r.capacity, r.monthly_price AS monthlyPrice,
-      CASE WHEN r.maintenance OR NOT EXISTS
-        (SELECT 1 FROM beds WHERE room_id=r.id AND maintenance=0)
+      COUNT(s.id) AS occupiedBeds,
+      CASE WHEN r.maintenance THEN 'MAINTENANCE'
+        WHEN COUNT(s.id)=r.capacity THEN 'FULL'
+        WHEN SUM(CASE WHEN b2.id IS NOT NULL AND b2.maintenance=0 AND s.id IS NULL THEN 1 ELSE 0 END)=0
         THEN 'MAINTENANCE' ELSE 'AVAILABLE' END AS status
     FROM rooms r JOIN buildings b ON b.id=r.building_id
-    WHERE b.is_active=1 ORDER BY b.code, r.room_code`);
-  // Occupancy starts with the stays migration. Never expose residents in this catalog.
-  res.json({ success: true, data: rooms.map(room => ({ ...room, occupants: [], occupiedBeds: 0 })) });
+    LEFT JOIN beds b2 ON b2.room_id=r.id
+    LEFT JOIN stays s ON s.bed_id=b2.id AND s.status='ACTIVE'
+    WHERE b.is_active=1 GROUP BY r.id ORDER BY b.code, r.room_code`);
+  res.json({ success: true, data: rooms.map(room => ({ ...room, occupants: [] })) });
 });
 
 const room = z.object({
