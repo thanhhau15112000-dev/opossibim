@@ -1,5 +1,7 @@
 # NHẬT KÝ TIẾN ĐỘ & CÁC NHIỆM VỤ ĐÃ HOÀN THÀNH — DỰ ÁN OPOSSIBIM (QUẢN LÝ KÝ TÚC XÁ)
 
+> Bản lưu theo phiên bản cũ. Thiết kế hiện hành dùng [15 bảng](ERD.md) và [thanh toán một lần](SEPAY.md).
+
 > **Cập nhật lần cuối**: `13/12/2026`  
 > **Vị trí dự án**: `D:\Downloads\opossibim`  
 > **Kiến trúc**: pnpm Workspaces Monorepo (`backend/`, `frontend/`, `admin/`, `packages/shared/`)

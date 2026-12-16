@@ -1,5 +1,7 @@
 # MASTER PLAN DỰ ÁN OPOSSIBIM - HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ (2026–2027)
 
+> Bản lưu theo phiên bản cũ. Thiết kế hiện hành dùng [15 bảng](ERD.md) và [thanh toán một lần](SEPAY.md).
+
 > Tài liệu này được tổng hợp và ghi chép đầy đủ từ file `Copy of opossibim MASTER PLAN.xlsx` (sheet chính **`TỔNG THỂ DỰ ÁN`**), kèm đối chiếu **Tiến độ thực tế trong codebase** hiện tại (`commit 7202a6b`).
 >
 > *Lưu ý về 6 sheet phụ trong file Excel* (`TKDA-NL`, `BACKEND`, `FONTEND`, `APP`, `MEDIA`, `Khách hàng`): đây là các sheet mẫu gốc từ template triển khai dự án chung (chứa các mục như *Upstore, App chạy bộ, Phòng kho vận*), không phải kế hoạch riêng của dự án KTX Opossibim.

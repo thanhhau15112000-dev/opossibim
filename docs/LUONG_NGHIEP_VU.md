@@ -1,6 +1,6 @@
 # THIẾT KẾ LUỒNG NGHIỆP VỤ — HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ (OPOSSIBIM)
 
-> Tài liệu đặc tả chi tiết luồng nghiệp vụ, ma trận phân quyền, vòng đời trạng thái và các quy tắc ràng buộc dữ liệu dựa trên **Copy of opossibim MASTER PLAN.xlsx** (sheet `TỔNG THỂ DỰ ÁN`).
+> [Thiết kế dữ liệu 15 bảng](ERD.md) · [Thanh toán một lần qua SePay](SEPAY.md)
 
 ---
 
@@ -23,7 +23,7 @@ Hệ thống gồm **3 vai trò chính**:
 | Gửi đơn đăng ký nội trú | ❌ | ❌ | ✅ |
 | Duyệt / Từ chối đơn đăng ký nội trú | ✅ | ❌ | ❌ |
 | Xếp giường / Nhận phòng / Chuyển phòng / Trả phòng | ✅ | ❌ | Chỉ xem lịch sử lưu trú của mình |
-| Lập hóa đơn (phòng + điện nước) & Ghi nhận thanh toán | ✅ | ❌ | Chỉ xem hóa đơn của mình |
+| Lập hóa đơn và thu phí | Phát hành, đối soát | — | Xem và thanh toán hóa đơn cá nhân qua SePay |
 | Gửi phiếu báo hỏng thiết bị phòng ở | ✅ (tạo hộ nếu cần) | ❌ | ✅ (chỉ phòng mình đang ở) |
 | Phân công Kỹ thuật viên xử lý sự cố | ✅ | ❌ | ❌ |
 | Cập nhật tiến độ xử lý sự cố (`Đang xử lý` -> `Hoàn thành`) | ✅ | ✅ (chỉ phiếu được phân công) | ❌ |
@@ -49,7 +49,7 @@ flowchart TD
 
     G --> H["Hàng tháng/kỳ: BQL lập hóa đơn<br/>(Phòng + Điện nước mới >= cũ)"]
     H --> H1["Gửi thông báo hóa đơn mới"]
-    H1 --> H2["Ghi nhận thanh toán<br/>(Chưa đóng -> Một phần -> Đã đóng đủ)"]
+    H1 --> H2["Thanh toán đủ một lần qua QR SePay"]
 
     G --> I["SV gửi phiếu báo hỏng thiết bị<br/>(Trạng thái: Mới tạo)"]
     I --> I1["BQL tiếp nhận & phân công KTV"]
@@ -61,9 +61,9 @@ flowchart TD
     J1 --> G
 
     G --> K["Yêu cầu Trả phòng / Thanh lý"]
-    K --> L{"Kiểm tra công nợ hóa đơn"}
-    L -- "Còn công nợ chưa thanh toán" --> M["CHẶN trả phòng<br/>(Yêu cầu tất toán công nợ)"]
-    L -- "Đã hết công nợ (= 0)" --> N["Kết thúc hợp đồng/lưu trú<br/>-> Mở lại giường Trống<br/>-> Lưu lịch sử lưu trú"]
+    K --> L{"Đã chốt phí, bàn giao và hết nợ?"}
+    L -- "Chưa đủ điều kiện" --> M["Chờ hoàn tất thủ tục"]
+    L -- "Đủ điều kiện" --> N["Kết thúc hợp đồng/lưu trú<br/>-> Mở lại giường Trống<br/>-> Lưu lịch sử lưu trú"]
 ```
 
 ---
@@ -129,60 +129,41 @@ stateDiagram-v2
 - **Tác nhân**: Ban quản lý (`ADMIN`).
 
 #### 4.1. Xếp giường & Nhận phòng (Check-in)
-1. BQL chọn sinh viên có đơn `Đã duyệt` (hoặc hồ sơ sinh viên hợp lệ chưa đang ở phòng nào).
+1. BQL chọn sinh viên có đơn đã duyệt. Duyệt đơn chưa giữ giường.
 2. Chọn Tòa -> Phòng -> Giường đang ở trạng thái `AVAILABLE` (Trống).
 3. Hệ thống thực hiện trong **1 giao dịch (Transaction)**:
    - Kiểm tra giường vẫn đang `AVAILABLE` và phòng chưa đầy sức chứa.
    - Kiểm tra sinh viên chưa có bản ghi lưu trú đang hoạt động (`ACTIVE`).
-   - Tạo bản ghi `Hợp đồng / Lưu trú` (`status = ACTIVE`, `check_in_date`).
-   - Cập nhật trạng thái giường -> `OCCUPIED`.
+   - Tạo bản ghi `Hợp đồng / Lưu trú` (`status = ACTIVE`, `check_in`).
+   - Hiển thị giường có người từ bản ghi lưu trú đang hiệu lực.
    - Sơ đồ phòng trên Frontend tự động đồng bộ trạng thái ngay lập tức.
 
 #### 4.2. Chuyển phòng (Transfer)
 1. BQL chọn sinh viên đang ở (`ACTIVE`) và chọn **Giường mới** đang ở trạng thái `AVAILABLE`.
 2. Hệ thống thực hiện trong **1 giao dịch (Transaction)**:
-   - Đóng bản ghi lưu trú cũ (`status = TRANSFERRED`, ghi nhận `end_date` và lý do chuyển) -> lưu lịch sử lưu trú.
-   - Mở lại giường cũ -> `AVAILABLE`.
-   - Tạo bản ghi lưu trú mới gắn với giường mới (`status = ACTIVE`).
-   - Đổi trạng thái giường mới -> `OCCUPIED`.
+   - Đóng bản ghi lưu trú cũ (`status = TRANSFERRED`, ghi nhận `check_out` và lý do chuyển) -> lưu lịch sử lưu trú.
+   - Tạo lần ở mới cùng đơn gốc, lưu giá phòng mới. Ngày chuyển chỉ tính cho phòng mới.
+   - Nếu bất kỳ bước nào lỗi, giữ nguyên chỗ cũ.
+   - Sơ đồ tự hiển thị giường cũ trống, giường mới có người.
 
 #### 4.3. Trả phòng / Thanh lý (Check-out)
-1. BQL chọn sinh viên cần trả phòng.
+1. BQL chọn sinh viên, chốt phí đến ngày bàn giao và xác nhận bàn giao trước khi thanh lý.
 2. Hệ thống **bắt buộc kiểm tra công nợ**: tổng số tiền chưa thanh toán của tất cả hóa đơn thuộc sinh viên đó.
    - Nếu `công nợ > 0` -> **CHẶN thao tác trả phòng**, trả về lỗi `400` kèm danh sách hóa đơn còn nợ.
    - Nếu `công nợ == 0` -> Cho phép thanh lý:
-     - Cập nhật bản ghi lưu trú -> `COMPLETED` (`check_out_date`).
+     - Cập nhật bản ghi lưu trú -> `COMPLETED` (`check_out`).
      - Mở lại giường -> `AVAILABLE`.
      - Lưu toàn bộ lịch sử lưu trú để tra cứu sau này.
 
 ---
 
-### Luồng 5: Quản lý khoản thu (Phí nội trú, Điện nước & Công nợ)
+### Luồng 5. Điện nước, hóa đơn và thanh toán
 
-- **Tác nhân**: Ban quản lý (`ADMIN`), Sinh viên (`STUDENT` — chỉ xem).
-- **Luồng lập hóa đơn theo kỳ/tháng**:
-  1. BQL chọn kỳ thu (VD: `2027-01`) và chọn Phòng / Sinh viên đang lưu trú.
-  2. Nhập chỉ số điện mới (`electric_new`) và chỉ số nước mới (`water_new`).
-  3. Hệ thống kiểm tra ràng buộc:
-     - `electric_new >= electric_old`
-     - `water_new >= water_old`
-     - Các đơn giá & số tiền phải là số không âm.
-     - Không lập trùng 2 hóa đơn cùng một kỳ cho cùng một hợp đồng/sinh viên.
-  4. Hệ thống tự động tính:
-     - `Tiền điện = (electric_new - electric_old) × đơn giá điện`
-     - `Tiền nước = (water_new - water_old) × đơn giá nước`
-     - `Tổng tiền = Tiền phòng + Tiền điện + Tiền nước`
-  5. Phát hành hóa đơn (`status = UNPAID`) -> **Tự động gửi thông báo** tới tài khoản Sinh viên liên quan.
-
-- **Luồng ghi nhận thanh toán**:
-  1. BQL nhập số tiền sinh viên đóng (`amount_paid > 0`, không vượt quá số tiền còn nợ).
-  2. Hệ thống cập nhật `paid_amount` và tự động tính lại `remaining_debt = total_amount - paid_amount`:
-     - `paid_amount == 0` -> `UNPAID` (Chưa thanh toán)
-     - `0 < paid_amount < total_amount` -> `PARTIAL` (Đóng một phần)
-     - `paid_amount == total_amount` -> `PAID` (Đã đóng đủ)
-  3. BQL có thể lọc nhanh **Danh sách phòng/sinh viên còn nợ phí** (`UNPAID` hoặc `PARTIAL`).
-
----
+1. Quản lý đặt giá điện theo kWh, nước theo m³ và ngày hiệu lực. Sinh viên xem được giá hiện hành và lịch sử. Chưa tự đồng bộ biểu giá Nhà nước.
+2. Lần đầu nhập chỉ số gốc. Sau đó hệ thống lấy số cuối lần trước, quản lý chỉ nhập số mới. Chặn số giảm. Chốt khi hết tháng, đổi giá hoặc có người trả phòng giữa kỳ.
+3. Tự tính từng loại phí bằng chênh lệch chỉ số nhân đơn giá của khoảng ghi. Chia theo ngày ở của từng người trên tổng ngày ở của cả phòng. Làm tròn đến đồng, phân phần dư theo phần lẻ lớn nhất. Nếu không có người ở mà vẫn tiêu thụ, chuyển quản lý kiểm tra.
+4. Đầu tháng phát hành một hóa đơn cho mỗi sinh viên của tháng trước. Gộp các phòng đã ở, tách dòng tiền phòng, điện và nước. Trả phòng giữa tháng thì phát hành sớm cho người rời đi, giữ phần của người còn lại cho cuối kỳ. Không lập trùng.
+5. Sinh viên xem chi tiết và [trả đủ một lần qua SePay](SEPAY.md). Hóa đơn chỉ có hai trạng thái UNPAID và PAID. Chờ đối soát là trạng thái của giao dịch ngân hàng.
 
 ### Luồng 6: Xử lý sự cố phòng ở / Yêu cầu bảo trì
 
@@ -221,7 +202,7 @@ stateDiagram-v2
 Hiển thị thẻ thống kê nhanh và biểu đồ theo Tòa nhà / Kỳ:
 - Tỷ lệ giường: `Trống` / `Đang ở` / `Đang bảo trì`.
 - Số lượng **đơn đăng ký chờ duyệt**.
-- Số lượng **sự cố bảo trì chưa xử lý** (`Mới tạo` + `Đang xử lý`).
+- Số lượng **sự cố bảo trì chưa xử lý** (`Mới tạo` + `Đã phân công` + `Đang xử lý`).
 - **Tổng công nợ** chưa thu theo tòa hoặc theo kỳ.
 
 #### 7.3. Cổng sinh viên (`STUDENT`)
@@ -248,4 +229,4 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 | 7 | BQL từ chối đơn đăng ký nhưng bỏ trống lý do | Validate bắt buộc `reject_reason` không rỗng khi `status === 'REJECTED'` | `400` |
 | 8 | Sinh viên cố truy cập API quản trị hoặc sửa ID xem dữ liệu SV khác | Middleware `requireRole` + kiểm tra `resource.studentId === req.user.studentId` | `403` |
 | 9 | Token hết hạn hoặc không hợp lệ | Middleware `authenticateJWT` chặn và trả lỗi chuẩn | `401` |
-| 10 | Ghi nhận thanh toán vượt quá số tiền còn nợ hoặc số âm | Validate `0 < amount <= remaining_debt` | `400` |
+| 10 | Nhận chuyển khoản vượt số còn nợ | Giữ nguyên giao dịch để [đối soát](SEPAY.md), không tự trừ nợ | Chờ đối soát |

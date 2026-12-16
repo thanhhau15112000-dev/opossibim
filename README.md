@@ -8,6 +8,7 @@ Full-stack **pnpm Workspaces Monorepo** gồm `frontend` (Client), `admin` (Admi
 - `frontend/` — Client React 19 + Vite 8 + TypeScript (cổng `5173`, proxy `/api` → `3001`)
 - `admin/` — Admin React 19 + Vite 8 + TypeScript (cổng `5174`, proxy `/api` → `3001`)
 - `packages/shared/` (`@opossibim/shared`) — TypeScript types, hằng số và API client dùng chung
+- [Tổng quan nghiệp vụ KTX](docs/TONG_QUAN.md) · [Thanh toán SePay](docs/SEPAY.md)
 - `docs/` — Tài liệu Master Plan (`MASTER_PLAN.md`) và thiết kế Luồng nghiệp vụ (`LUONG_NGHIEP_VU.md`)
 
 ## Cài đặt & Chạy dự án

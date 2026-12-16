@@ -87,7 +87,16 @@
 | Giường | `/api/beds` | `ADMIN` (CRUD), All (read) | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Đơn đăng ký | `/api/registrations` | `STUDENT` (create/own), `ADMIN` (review) | `GET /`, `POST /`, `PATCH /:id/approve`, `PATCH /:id/reject` |
 | Lưu trú | `/api/stays` | `ADMIN` (manage), `STUDENT` (own) | `GET /`, `POST /check-in`, `POST /:id/transfer`, `POST /:id/check-out` |
-| Hóa đơn | `/api/invoices` | `ADMIN` (manage), `STUDENT` (own) | `GET /`, `POST /`, `POST /:id/payments` |
+| Bảng giá | `/api/utility-rates` | ADMIN đặt giá, sinh viên xem lịch sử | `GET /`, `POST /` |
+| Chỉ số | `/api/utility-readings` | ADMIN chốt, sinh viên xem kỳ liên quan | `GET /`, `POST /` (chỉ số mới sau lần khởi tạo) |
+| Đối soát | `/api/bank-transactions` | ADMIN ghép giao dịch đúng số tiền, ghi lý do | `GET /`, `POST /:id/match` |
+| Hóa đơn | `/api/invoices` | ADMIN phát hành, STUDENT xem hóa đơn cá nhân | `GET /`, `POST /`, `GET /:id/qr` (QR dự kiến) |
+| [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (dự kiến) |
 | Bảo trì | `/api/maintenance` | `STUDENT` (create/own), `ADMIN` (assign), `TECHNICIAN` (update assigned) | `GET /`, `POST /`, `PATCH /:id/assign`, `PATCH /:id/status` |
 | Thông báo | `/api/notifications` | Authenticated (own) | `GET /`, `PATCH /:id/read`, `PATCH /read-all` |
 | Dashboard | `/api/dashboard/summary` | `ADMIN` | `GET /` |
+
+QR chỉ dành cho chủ hóa đơn chưa trả. Xem lại trạng thái bằng `GET /api/invoices/:id` (chủ hóa đơn hoặc quản lý). Máy chủ quyết định số tiền và trạng thái.
+
+- Webhook SePay dùng `id` làm khóa chống trùng. Sau khi lưu hoặc gặp ID đã lưu, trả HTTP 200 với `{"success":true}`. Chữ ký không hợp lệ trả 401. Lỗi lưu tạm thời trả 503 để thử lại.
+- Đối soát thủ công nhận mã hóa đơn và lý do. Nếu giao dịch đã dùng hoặc hóa đơn đã trả, trả 409. Cả hai đường ghi dùng [cùng quy tắc khóa và ghi thu](SEPAY.md).
