@@ -4,6 +4,7 @@ import { USER_ROLES, type AuthUser, type UserRole } from '@opossibim/shared';
 export interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
+  failure: 'denied' | 'unavailable' | null;
   logout: () => void;
 }
 

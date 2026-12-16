@@ -1,0 +1,21 @@
+.access-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.access-page .access-panel {
+  width: min(100%, 420px);
+  padding: clamp(24px, 5vw, 40px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.access-brand { font-weight: 600; }
+.access-panel h1 { font-size: 1.5rem; line-height: 1.3; font-weight: 700; }
+.access-panel p { font-size: 0.95rem; line-height: 1.6; }
+.access-panel [role="alert"] { color: var(--color-status-warning-text); }
+.access-panel button { width: 100%; min-height: 44px; }

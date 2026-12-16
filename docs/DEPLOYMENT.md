@@ -26,7 +26,7 @@ Mười bảng còn lại gồm `registrations`, `stays`, `utility_rates`, `util
 
 Bản chính phục vụ `frontend/dist` từ lệnh build mặc định. Các màn hình chưa kết nối dữ liệu hiện thông báo chờ tích hợp. Tạo tòa theo danh mục thực tế trước khi thêm phòng.
 
-Staging dùng `corepack pnpm --filter frontend build:staging` và `frontend/dist-staging`. Khi chưa có phiên, trang tổng quan chỉ hiển thị dữ liệu minh họa, không cấp vai trò và không đọc D1.
+Staging dùng `corepack pnpm --filter frontend build:staging` và `frontend/dist-staging`. Cả hai môi trường đều yêu cầu phiên Access trước khi mở ứng dụng. Chỉ staging được dùng dữ liệu mô phỏng sau khi quản lý đăng nhập. Mỗi bản phải được build từ đúng commit trên nhánh remote tương ứng.
 
 | Môi trường | Worker và D1 | Tham số Wrangler |
 |---|---|---|

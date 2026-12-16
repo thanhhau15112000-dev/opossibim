@@ -17,6 +17,9 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
 app.use('/api', async (req, res, next) => {
   const token = req.get('Cf-Access-Jwt-Assertion');
+  if (!token && req.method === 'GET' && req.path === '/auth/login') {
+    return res.redirect(303, '/login?access=unavailable');
+  }
   if (!token) return res.sendStatus(401);
   const { ACCESS_ISSUER: issuer, ACCESS_AUD: audience, DB } = bindings;
   if (!issuer || !audience || !DB) return res.sendStatus(503);
@@ -45,6 +48,7 @@ app.use('/api', async (req, res, next) => {
   next();
 });
 
+app.get('/api/auth/login', (_req, res) => res.redirect(303, '/'));
 app.get('/api/auth/me', (_req, res) => res.json({ success: true, data: res.locals.user }));
 app.get('/api/rooms', async (_req, res) => {
   if (res.locals.user.role !== 'ADMIN') return res.sendStatus(403);
