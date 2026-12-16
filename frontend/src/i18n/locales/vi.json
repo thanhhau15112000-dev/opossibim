@@ -420,6 +420,20 @@
     "outstandingDebt": "Công nợ hiện tại",
     "openIssues": "Phiếu báo hỏng đang xử lý",
     "unpaidInvoicesTitle": "Hóa đơn cần thanh toán",
-    "recentTicketsTitle": "Phiếu báo hỏng gần đây"
+    "recentTicketsTitle": "Phiếu báo hỏng gần đây",
+    "noRoomYet": "Chưa nhận phòng",
+    "noRoomShort": "Chưa có phòng",
+    "notSubmitted": "Chưa nộp đơn",
+    "regStatusCardTitle": "Đăng ký nội trú Ký túc xá",
+    "applyDormBtn": "Nộp đơn đăng ký nội trú",
+    "reapplyBtn": "Nộp lại đơn mới",
+    "noRoomBannerTitle": "Bạn chưa có phòng nội trú",
+    "noRoomBannerDesc": "Hãy chọn tòa nhà và loại phòng mong muốn để nộp đơn đăng ký nội trú gửi Ban quản lý KTX xét duyệt.",
+    "applyModalTitle": "Nộp đơn đăng ký nội trú",
+    "submitRegBtn": "Gửi đơn đăng ký",
+    "toastRegSubmitted": "Đã nộp đơn đăng ký nội trú thành công! Vui lòng chờ Ban quản lý xét duyệt.",
+    "noDebtMsg": "Bạn không có hóa đơn nào chưa thanh toán.",
+    "noRoomMaintenanceTitle": "Chưa thể gửi phiếu báo hỏng",
+    "noRoomMaintenanceDesc": "Chỉ sinh viên đã nhận phòng nội trú mới có thể báo hỏng thiết bị trong phòng của mình."
   }
 }

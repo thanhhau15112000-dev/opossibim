@@ -570,6 +570,31 @@ function AuthenticatedWorkspace() {
     }
   };
 
+  const handleSubmitStudentRegistration = (reg: {
+    studentCode: string;
+    studentName: string;
+    preferredBuilding: string;
+    roomType: string;
+  }) => {
+    setRegistrations((prev) => [
+      {
+        id: String(Date.now()),
+        studentCode: reg.studentCode,
+        studentName: reg.studentName,
+        preferredBuilding: reg.preferredBuilding,
+        roomType: reg.roomType,
+        submittedAt: '16/12/2026',
+        status: 'pending',
+      },
+      ...prev,
+    ]);
+    pushSystemNotice(
+      `Đơn đăng ký nội trú mới — ${reg.studentName}`,
+      `${reg.studentCode} đã nộp đơn đăng ký ${reg.preferredBuilding} (${reg.roomType}).`,
+      'Đăng ký nội trú',
+    );
+  };
+
   const handleRejectRegistration = (id: string, reason: string) => {
     const target = registrations.find((r) => r.id === id);
     setRegistrations((prev) =>
@@ -903,9 +928,11 @@ function AuthenticatedWorkspace() {
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
               <StudentPortalView
+                residents={residents}
                 registrations={registrations}
                 invoices={invoices}
                 tickets={tickets}
+                onSubmitRegistration={handleSubmitStudentRegistration}
               />
             </ProtectedRoute>
           }
@@ -917,6 +944,7 @@ function AuthenticatedWorkspace() {
               <AttendanceView
                 tickets={tickets}
                 rooms={rooms}
+                residents={residents}
                 onCreateTicket={handleCreateTicket}
                 onAssignTicket={handleAssignTicket}
                 onCompleteTicket={handleCompleteTicket}

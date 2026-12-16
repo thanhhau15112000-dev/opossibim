@@ -30,6 +30,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [serverOffline, setServerOffline] = useState(false);
 
   const handleQuickFill = (role: UserRole) => {
@@ -42,6 +43,7 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setFieldErrors({});
     setServerOffline(false);
     setSubmitting(true);
 
@@ -63,7 +65,13 @@ export function LoginPage() {
       navigate(getDefaultRouteForRole(authedUser.role), { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        setErrorMessage(err.message);
+        const detailMessages = err.errors
+          ? Object.values(err.errors).flat().filter(Boolean)
+          : [];
+        setFieldErrors(err.errors ?? {});
+        setErrorMessage(
+          detailMessages.length > 0 ? detailMessages.join(' • ') : err.message,
+        );
         if (err.status >= 500) {
           setServerOffline(true);
         }
@@ -129,34 +137,49 @@ export function LoginPage() {
                 required
               />
               <div className="settings-grid-2">
-                <Input
-                  id="auth-stucode"
-                  label={t('residents.fieldCode')}
-                  placeholder="SV2026099"
-                  value={studentCode}
-                  onChange={(e) => setStudentCode(e.target.value)}
-                  required
-                />
-                <Input
-                  id="auth-phone"
-                  label={t('residents.fieldPhone')}
-                  placeholder="0912345678"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
+                <div className="stack-col">
+                  <Input
+                    id="auth-stucode"
+                    label={t('residents.fieldCode')}
+                    placeholder="SV2026099"
+                    value={studentCode}
+                    onChange={(e) => setStudentCode(e.target.value)}
+                    required
+                  />
+                  {fieldErrors.studentCode?.[0] && (
+                    <span className="field-error">{fieldErrors.studentCode[0]}</span>
+                  )}
+                </div>
+                <div className="stack-col">
+                  <Input
+                    id="auth-phone"
+                    label={t('residents.fieldPhone')}
+                    placeholder="0912345678"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                  {fieldErrors.phone?.[0] && (
+                    <span className="field-error">{fieldErrors.phone[0]}</span>
+                  )}
+                </div>
               </div>
             </>
           )}
 
-          <Input
-            id="auth-email"
-            type="email"
-            label={t('settings.email')}
-            placeholder="admin@ktx.opossibim.edu.vn"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <div className="stack-col">
+            <Input
+              id="auth-email"
+              type="email"
+              label={t('settings.email')}
+              placeholder="admin@ktx.opossibim.edu.vn"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            {fieldErrors.email?.[0] && (
+              <span className="field-error">{fieldErrors.email[0]}</span>
+            )}
+          </div>
 
           <div className="password-field">
             <Input

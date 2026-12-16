@@ -425,6 +425,20 @@
     "outstandingDebt": "Outstanding Balance",
     "openIssues": "Open Maintenance Issues",
     "unpaidInvoicesTitle": "Unpaid Invoices",
-    "recentTicketsTitle": "Recent Maintenance Requests"
+    "recentTicketsTitle": "Recent Maintenance Requests",
+    "noRoomYet": "Not Checked In",
+    "noRoomShort": "No Room Yet",
+    "notSubmitted": "Not Applied",
+    "regStatusCardTitle": "Dormitory Registration",
+    "applyDormBtn": "Apply for Dormitory",
+    "reapplyBtn": "Submit New Application",
+    "noRoomBannerTitle": "You do not have a dormitory room yet",
+    "noRoomBannerDesc": "Choose your preferred building and room type to submit a dormitory application for approval.",
+    "applyModalTitle": "Dormitory Registration Application",
+    "submitRegBtn": "Submit Application",
+    "toastRegSubmitted": "Dormitory application submitted! Please wait for management review.",
+    "noDebtMsg": "You have no unpaid invoices.",
+    "noRoomMaintenanceTitle": "Maintenance Reporting Unavailable",
+    "noRoomMaintenanceDesc": "Only checked-in residents can report equipment issues for their room."
   }
 }

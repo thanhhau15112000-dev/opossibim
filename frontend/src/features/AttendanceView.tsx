@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   Input,
   Modal,
   SegmentedTabs,
@@ -27,12 +28,14 @@ import type {
   MaintenancePriority,
   MaintenanceStatus,
   MaintenanceTicket,
+  Resident,
 } from '../types/student';
 import './features.css';
 
 export interface AttendanceViewProps {
   tickets: MaintenanceTicket[];
   rooms: DormRoom[];
+  residents?: Resident[];
   onCreateTicket: (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
   ) => void;
@@ -66,6 +69,7 @@ const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất
 export function AttendanceView({
   tickets,
   rooms,
+  residents = [],
   onCreateTicket,
   onAssignTicket,
   onCompleteTicket,
@@ -78,13 +82,25 @@ export function AttendanceView({
   const isAdmin = user?.role === USER_ROLES.ADMIN;
   const isTechnician = user?.role === USER_ROLES.TECHNICIAN;
   const isStudent = user?.role === USER_ROLES.STUDENT;
-  const studentRoomCode = 'A-101';
+
+  const myStudentResident = useMemo(() => {
+    if (!isStudent || !user) return undefined;
+    return residents.find(
+      (r) =>
+        r.stayStatus === 'staying' &&
+        ((user.studentCode &&
+          r.studentCode.toUpperCase() === user.studentCode.toUpperCase()) ||
+          r.name.toLowerCase() === user.fullName.toLowerCase()),
+    );
+  }, [isStudent, user, residents]);
+
+  const studentRoomCode = myStudentResident?.roomCode ?? '';
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // Create Ticket Modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [roomCode, setRoomCode] = useState(studentRoomCode);
+  const [roomCode, setRoomCode] = useState(studentRoomCode || 'A-101');
   const [reportedBy, setReportedBy] = useState(user?.fullName ?? 'Nguyễn Minh Anh');
   const [category, setCategory] = useState('Điện');
   const [equipment, setEquipment] = useState('');
@@ -103,12 +119,13 @@ export function AttendanceView({
 
   const scopedTickets = useMemo(() => {
     if (!isStudent) return tickets;
+    if (!studentRoomCode) return [];
     return tickets.filter(
       (tk) =>
         tk.roomCode === studentRoomCode ||
         (user?.fullName && tk.reportedBy === user.fullName),
     );
-  }, [tickets, isStudent, user]);
+  }, [tickets, isStudent, user, studentRoomCode]);
 
   const counts = useMemo(
     () => ({
@@ -196,6 +213,15 @@ export function AttendanceView({
     setCompleteTarget(null);
   };
 
+  if (isStudent && !studentRoomCode) {
+    return (
+      <EmptyState
+        title={t('studentPortal.noRoomMaintenanceTitle')}
+        description={t('studentPortal.noRoomMaintenanceDesc')}
+      />
+    );
+  }
+
   return (
     <>
       <div className="section-head section-head--flush room-toolbar">
@@ -250,7 +276,16 @@ export function AttendanceView({
               ) : (
                 visibleTickets.map((tk) => {
                   const prio: MaintenancePriority = tk.priority ?? 'medium';
-                  return (
+                  if (isStudent && !studentRoomCode) {
+    return (
+      <EmptyState
+        title={t('studentPortal.noRoomMaintenanceTitle')}
+        description={t('studentPortal.noRoomMaintenanceDesc')}
+      />
+    );
+  }
+
+  return (
                     <tr key={tk.id}>
                       <td>
                         <div className="stack-col" style={{ gap: 5 }}>
