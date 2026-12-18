@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Opossibim KTX — Bộ Import Google Stitch (Wireframe + Cap màn hình + Flow)</title>
+<style>
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#F1F5F9;color:#0F172A;line-height:1.4}
+.wf-wrap{width:1440px;height:900px;padding:18px 22px;background:#E2E8F0;display:flex;flex-direction:column;gap:10px}
+.wf-header-bar{display:flex;justify-content:space-between;align-items:center;background:#0F172A;color:#F8FAFC;padding:10px 16px;border-radius:10px;font-size:13px}
+.wf-header-bar strong{font-size:15px}
+.wf-header-bar .wf-badge-pill{background:#1E293B;border:1px solid #475569;padding:3px 10px;border-radius:999px;font-size:12px}
+.wf-screen{flex:1;background:#FFFFFF;border:2px solid #475569;border-radius:14px;display:flex;overflow:hidden;position:relative;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.wf-screen--center{flex-direction:column;align-items:center;justify-content:center;background:#F8FAFC;gap:14px;padding:32px}
+.wf-meta{position:absolute;top:14px;left:18px;display:flex;gap:10px;font-size:12px;color:#475569}
+.wf-meta span{border:1px solid #CBD5E1;background:#FFF;padding:2px 8px;border-radius:6px}
+.wf-sidebar{width:238px;border-right:1.5px solid #94A3B8;background:#F8FAFC;padding:14px 12px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.wf-brand{display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px dashed #CBD5E1}
+.wf-logo-box{width:36px;height:36px;border-radius:999px;border:2px solid #0F172A;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;background:#FFF}
+.wf-brand small{display:block;color:#64748B;font-size:11px}
+.wf-nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.wf-nav-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;font-size:12.5px;border:1px solid transparent;color:#334155}
+.wf-nav-item.is-active{background:#DBEAFE;border-color:#2563EB;color:#1D4ED8;font-weight:700}
+.wf-pill-badge{font-style:normal;background:#DC2626;color:#FFF;font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700}
+.wf-user-card{display:flex;align-items:center;gap:8px;border:1px solid #CBD5E1;background:#FFF;padding:8px;border-radius:8px;font-size:12px}
+.wf-user-card small{display:block;color:#64748B;font-size:11px}
+.wf-avatar{width:32px;height:32px;border-radius:999px;border:1.5px solid #475569;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;background:#E2E8F0;flex-shrink:0}
+.wf-avatar--lg{width:52px;height:52px;font-size:15px}
+.wf-main{flex:1;display:flex;flex-direction:column;background:#F8FAFC;min-width:0}
+.wf-topbar{height:58px;background:#FFFFFF;border-bottom:1.5px solid #CBD5E1;padding:0 18px;display:flex;justify-content:space-between;align-items:center}
+.wf-top-title strong{font-size:16px;display:block}
+.wf-route{font-size:11px;color:#64748B;font-family:monospace}
+.wf-top-tools{display:flex;align-items:center;gap:8px}
+.wf-search{border:1.5px solid #94A3B8;background:#F8FAFC;border-radius:999px;padding:6px 14px;font-size:12px;color:#475569;display:flex;align-items:center;gap:14px}
+.wf-search kbd{border:1px solid #CBD5E1;background:#FFF;padding:1px 6px;border-radius:4px;font-size:10px}
+.wf-seg{display:inline-flex;border:1.5px solid #94A3B8;background:#FFF;border-radius:8px;overflow:hidden;font-size:12px}
+.wf-seg span{padding:5px 10px;border-right:1px solid #CBD5E1}
+.wf-seg span:first-child{background:#0F172A;color:#FFF;font-weight:600}
+.wf-seg span:last-child{border-right:none}
+.wf-icon-btn{border:1.5px solid #94A3B8;border-radius:999px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#FFF}
+.wf-content{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.wf-card{background:#FFFFFF;border:1.5px solid #64748B;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.wf-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wf-card-head small{display:block;color:#64748B;font-size:11.5px}
+.wf-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.wf-kpi-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.wf-kpi small{font-size:12px;color:#475569}
+.wf-kpi strong{font-size:22px;font-variant-numeric:tabular-nums}
+.wf-left-green{border-left:5px solid #16A34A}
+.wf-left-amber{border-left:5px solid #D97706}
+.wf-left-red{border-left:5px solid #DC2626}
+.wf-grid-2-1{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+.wf-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wf-legend{display:flex;gap:14px;font-size:11.5px;color:#475569}
+.wf-chart-box{border:1.5px dashed #94A3B8;border-radius:8px;padding:12px;height:190px;display:flex;align-items:flex-end;background:#F8FAFC}
+.wf-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;width:100%;height:100%;align-items:flex-end}
+.wf-bar-grp{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:100%;position:relative;padding-bottom:18px}
+.wf-bar-grp span{position:absolute;bottom:0;font-size:11px;color:#475569}
+.wf-bar-grp .b1,.wf-bar-grp .b2{width:18px;border:1.5px solid #0F172A;border-radius:4px 4px 0 0;font-size:9px;display:flex;align-items:flex-start;justify-content:center;padding-top:2px;font-weight:700}
+.wf-bar-grp .b1{background:#DBEAFE}
+.wf-bar-grp .b2{background:#E0F2FE}
+.wf-donut-box{display:flex;justify-content:center;padding:8px 0}
+.wf-donut-ring{width:118px;height:118px;border-radius:999px;border:16px solid #CBD5E1;border-top-color:#2563EB;border-right-color:#2563EB;border-bottom-color:#16A34A;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.wf-donut-ring strong{font-size:20px}
+.wf-donut-ring small{font-size:10.5px;color:#475569}
+.wf-list-sm{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.wf-list-sm div{display:flex;justify-content:space-between;border-top:1px dashed #E2E8F0;padding-top:4px}
+.wf-row-list{display:flex;flex-direction:column;gap:8px}
+.wf-row-item{display:flex;justify-content:space-between;align-items:center;border:1px solid #CBD5E1;padding:8px 10px;border-radius:8px;background:#F8FAFC}
+.wf-row-item small{display:block;color:#64748B;font-size:11.5px}
+.wf-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wf-actions{display:flex;align-items:center;gap:8px}
+.wf-btn{border:1.5px solid #475569;background:#FFF;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.wf-btn--primary{background:#0F172A;color:#FFF;border-color:#0F172A}
+.wf-btn--ghost{justify-content:center;border-style:dashed}
+.wf-tag{display:inline-flex;align-items:center;width:fit-content;border:1px solid #64748B;background:#F1F5F9;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.wf-input-fake,.wf-select,.wf-textarea{border:1.5px solid #94A3B8;background:#FFF;padding:6px 10px;border-radius:8px;font-size:12px;color:#334155}
+.wf-textarea{min-height:58px}
+.wf-filter-bar{display:flex;gap:12px;align-items:center;background:#FFF;border:1px dashed #64748B;padding:8px 12px;border-radius:8px;font-size:12px}
+.wf-table{width:100%;border-collapse:collapse;font-size:12px}
+.wf-table th{text-align:left;padding:8px 8px;border-bottom:2px solid #475569;background:#F8FAFC;font-size:11px;color:#475569}
+.wf-table td{padding:9px 8px;border-bottom:1px solid #CBD5E1;vertical-align:top;font-variant-numeric:tabular-nums}
+.wf-table td small{color:#64748B;font-size:11px}
+.wf-table-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#475569;padding-top:6px}
+.wf-summary-strip{background:#FFF;border:1.5px solid #64748B;padding:8px 12px;border-radius:8px;font-size:12.5px}
+.wf-room-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wf-beds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wf-bed{border:1.5px solid #475569;border-radius:8px;padding:10px 6px;text-align:center;font-size:11.5px;font-weight:700}
+.wf-bed small{display:block;font-weight:400;color:#475569}
+.wf-bed.is-full{background:#DBEAFE;border-color:#2563EB}
+.wf-bed.is-free{background:#ECFDF5;border-style:dashed;border-color:#16A34A;color:#15803D}
+.wf-maint-box{border:1.5px dashed #D97706;background:#FFFBEB;padding:18px;border-radius:8px;text-align:center;font-size:12px;font-weight:600;color:#92400E}
+.wf-dimmed{flex:1;border:2px dashed #94A3B8;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#64748B;background:repeating-linear-gradient(45deg,#F8FAFC,#F8FAFC 10px,#F1F5F9 10px,#F1F5F9 20px);font-size:14px}
+.wf-drawer{position:absolute;top:0;right:0;bottom:0;width:430px;background:#FFF;border-left:2px solid #0F172A;display:flex;flex-direction:column;box-shadow:-12px 0 30px rgba(15,23,42,.15)}
+.wf-drawer-head,.wf-drawer-foot{padding:14px 16px;border-bottom:1.5px solid #CBD5E1;display:flex;justify-content:space-between;align-items:center}
+.wf-drawer-foot{border-top:1.5px solid #CBD5E1;border-bottom:none;margin-top:auto}
+.wf-drawer-head small{display:block;color:#64748B;font-size:11.5px}
+.wf-drawer-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:12.5px}
+.wf-box{border:1px solid #94A3B8;background:#F8FAFC;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.wf-box>div{display:flex;justify-content:space-between;gap:12px}
+.wf-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.wf-field label{font-weight:600;color:#334155}
+.wf-note-box{border:1.5px dashed #64748B;background:#F8FAFC;padding:8px 10px;border-radius:8px;font-size:11.5px;color:#334155}
+.wf-auth-card{width:410px;align-items:center;text-align:center;padding:28px;gap:14px}
+.wf-logo-circle{width:76px;height:76px;border-radius:999px;border:2px dashed #475569;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.wf-google-btn{width:100%;border:2px solid #0F172A;padding:10px;border-radius:8px;font-weight:700;background:#FFF}
+.wf-center-wrap{flex:1;display:flex;align-items:center;justify-content:center}
+.wf-forbidden{width:440px;align-items:center;text-align:center;padding:28px}
+.wf-alert-icon{padding:10px 16px;border-radius:999px;border:2px solid #DC2626;color:#DC2626;font-weight:800}
+.wf-modal-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.wf-modal-box{border:2px solid #0F172A;box-shadow:0 10px 24px rgba(15,23,42,.12)}
+.wf-modal-wide{border:2px solid #0F172A;max-width:860px;width:100%;margin:auto}
+.wf-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px dashed #CBD5E1}
+.wf-chips{display:flex;flex-wrap:wrap;gap:6px;font-size:11px}
+.wf-chips span{border:1px dashed #64748B;padding:3px 8px;border-radius:999px;background:#F8FAFC}
+.wf-qr-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;font-size:11.5px;color:#475569}
+.wf-qr-box{width:165px;height:165px;border:2px dashed #0F172A;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;background:#F8FAFC;line-height:1.5}
+.wf-divider{border-top:1px dashed #94A3B8;margin:4px 0}
+.wf-stack{display:flex;flex-direction:column;gap:10px}
+.wf-notice-unread{border-left:5px solid #2563EB;background:#F0F7FF}
+.wf-avatar-row{display:flex;align-items:center;gap:12px}
+.wf-avatar-row small{display:block;color:#64748B;font-size:11px;margin-top:4px}
+.wf-banner{flex-direction:row;justify-content:space-between;align-items:center}
+.wf-banner small{display:block;color:#64748B}
+.wf-debt{color:#DC2626;font-variant-numeric:tabular-nums}
+.wf-muted{color:#64748B;font-size:12px}
+.flow-wrap{width:1360px;padding:20px;background:#F1F5F9}
+.flow-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.flow-head h1{font-size:20px}
+.flow-head p{font-size:13px;color:#475569}
+.flow-svg{width:100%;height:auto;display:block}
+
+body{background:#F8FAFC;color:#0F172A;margin:0}
+.studio-nav{position:sticky;top:0;z-index:40;background:#0F172A;color:#F8FAFC;padding:14px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;box-shadow:0 4px 16px rgba(15,23,42,.15)}
+.studio-nav h1{font-size:17px}
+.studio-nav small{display:block;color:#94A3B8;font-size:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab-btn{background:#1E293B;color:#CBD5E1;border:1px solid #334155;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+.tab-btn.is-active{background:#2563EB;color:#FFF;border-color:#2563EB}
+.container{max-width:1420px;margin:0 auto;padding:24px}
+.panel{display:none;flex-direction:column;gap:22px}
+.panel.is-active{display:flex}
+.hero-box{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:14px;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.hero-links{display:flex;gap:10px;flex-wrap:wrap}
+.hero-links a{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
+.screen-pair{background:#FFF;border:1.5px solid #CBD5E1;border-radius:14px;overflow:hidden}
+.pair-head{background:#F8FAFC;padding:12px 18px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.pair-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}
+.pair-col h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#475569;margin-bottom:8px}
+.pair-col img{width:100%;border:1px solid #CBD5E1;border-radius:10px;display:block;background:#F8FAFC}
+.pair-containers{padding:10px 18px;border-top:1px dashed #E2E8F0;background:#F8FAFC;font-size:12.5px;color:#334155}
+.flow-card{background:#FFF;border:1.5px solid #CBD5E1;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.flow-card img{width:100%;border-radius:10px;border:1px solid #E2E8F0}
+.matrix-table{width:100%;border-collapse:collapse;background:#FFF;border:1.5px solid #CBD5E1;border-radius:12px;overflow:hidden;font-size:13px}
+.matrix-table th{background:#0F172A;color:#FFF;text-align:left;padding:11px 12px}
+.matrix-table td{padding:10px 12px;border-bottom:1px solid #E2E8F0;vertical-align:top}
+.role-filter{display:flex;gap:8px;flex-wrap:wrap}
+.filter-chip{border:1px solid #CBD5E1;background:#FFF;padding:5px 12px;border-radius:999px;cursor:pointer;font-size:12.5px;font-weight:600}
+.filter-chip.is-active{background:#0F172A;color:#FFF;border-color:#0F172A}
+@media(max-width:960px){.pair-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="studio-nav">
+  <div>
+    <h1>Opossibim KTX — Stitch Import Studio (Wireframe + Cap màn hình + Flows)</h1>
+    <small>Đủ 20 màn hình & trạng thái (ADMIN · TECHNICIAN · STUDENT) + 6 sơ đồ luồng End-to-End · Đầy đủ dữ liệu trong mọi container</small>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn is-active" onclick="showTab('compare', this)">1. Wireframe + Cap màn hình (20)</button>
+    <button class="tab-btn" onclick="showTab('flows', this)">2. Sơ đồ Flows (6)</button>
+    <button class="tab-btn" onclick="showTab('matrix', this)">3. Bảng Container & Data</button>
+  </div>
+</header>
+
+<main class="container">
+  <div class="hero-box">
+    <div>
+      <strong>Cách đẩy lên Google Stitch (stitch.withgoogle.com):</strong>
+      <p class="wf-muted" style="margin-top:4px">Kéo thả <code>wireframes/wf-00-stitch-master-board.png</code> + <code>flows/flow-00-system-overview.png</code> cùng prompt trong <code>STITCH_PROMPTS.md</code>, hoặc upload từng cặp Wireframe + Cap màn hình PNG bên dưới.</p>
+    </div>
+    <div class="hero-links">
+      <a href="DESIGN.md" target="_blank">📄 DESIGN.md</a>
+      <a href="STITCH_PROMPTS.md" target="_blank">✨ STITCH_PROMPTS.md</a>
+      <a href="wireframes/wf-00-stitch-master-board.png" target="_blank">🗺️ Master Board PNG</a>
+    </div>
+  </div>
+
+  <section id="tab-compare" class="panel is-active">
+    <div class="role-filter">
+      <button class="filter-chip is-active" onclick="filterRole('ALL', this)">Tất cả (20)</button>
+      <button class="filter-chip" onclick="filterRole('Public', this)">Auth / 403 (2)</button>
+      <button class="filter-chip" onclick="filterRole('ADMIN', this)">ADMIN (12)</button>
+      <button class="filter-chip" onclick="filterRole('TECHNICIAN', this)">TECHNICIAN (2)</button>
+      <button class="filter-chip" onclick="filterRole('STUDENT', this)">STUDENT (4)</button>
+    </div>
+    
+      <article class="screen-pair" data-role="Public">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S01</span>
+            <strong>Đăng nhập Google</strong>
+            <span class="wf-tag">Public</span>
+            <code>/login</code>
+          </div>
+          <span class="wf-muted">Flow 1: Auth & RBAC</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-01-login-google.png" target="_blank">wf-01-login-google.png</a></h3>
+            <img src="wireframes/wf-01-login-google.png" alt="Wireframe S01" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-01-login-google.png" target="_blank">cap-01-login-google.png</a></h3>
+            <img src="screenshots/cap-01-login-google.png" alt="Screenshot S01" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Logo KTX ITC (80×80), Card đăng nhập, Hướng dẫn tự phân luồng vai trò, Nút Google Sign-In OAuth 2.0, Vùng hiển thị lỗi 403/503</div>
+      </article>
+    
+      <article class="screen-pair" data-role="STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S02</span>
+            <strong>Chặn vượt quyền 403</strong>
+            <span class="wf-tag">STUDENT</span>
+            <code>/admin/* (Student)</code>
+          </div>
+          <span class="wf-muted">Flow 1: Auth & RBAC</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-02-forbidden-403.png" target="_blank">wf-02-forbidden-403.png</a></h3>
+            <img src="wireframes/wf-02-forbidden-403.png" alt="Wireframe S02" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-02-forbidden-403.png" target="_blank">cap-02-forbidden-403.png</a></h3>
+            <img src="screenshots/cap-02-forbidden-403.png" alt="Screenshot S02" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> ProtectedRoute Guard, Icon ShieldAlert, Mã lỗi 403, Thông báo vai trò hiện tại (STUDENT), Nút quay về /student/portal</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S03</span>
+            <strong>Tổng quan KTX</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/dashboard</code>
+          </div>
+          <span class="wf-muted">Flow 3 & 7: Operations Dashboard</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-03-admin-dashboard.png" target="_blank">wf-03-admin-dashboard.png</a></h3>
+            <img src="wireframes/wf-03-admin-dashboard.png" alt="Wireframe S03" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-03-admin-dashboard.png" target="_blank">cap-03-admin-dashboard.png</a></h3>
+            <img src="screenshots/cap-03-admin-dashboard.png" alt="Screenshot S03" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> 4 KPI Cards (4/14 giường, 3/4 phòng, 2.71M thu tháng 12, 4 chờ xử lý), BarChart 2 chuỗi (Phí phòng + Điện nước), DonutChart giường, Đơn gần đây + Duyệt nhanh</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S04</span>
+            <strong>Sinh viên nội trú</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/residents</code>
+          </div>
+          <span class="wf-muted">Flow 4: Resident Lifecycle</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-04-admin-residents.png" target="_blank">wf-04-admin-residents.png</a></h3>
+            <img src="wireframes/wf-04-admin-residents.png" alt="Wireframe S04" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-04-admin-residents.png" target="_blank">cap-04-admin-residents.png</a></h3>
+            <img src="screenshots/cap-04-admin-residents.png" alt="Screenshot S04" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Toolbar (Tìm kiếm, Bộ lọc đa điều kiện, Xuất CSV, + Thêm SV), Bảng 6 cột dữ liệu chuẩn tabular-nums, Badge lưu trú & phí, Menu thao tác (...)</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S05</span>
+            <strong>Drawer Hồ sơ SV</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/residents (Drawer)</code>
+          </div>
+          <span class="wf-muted">Flow 4: Check-in / Transfer / Check-out</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-05-admin-resident-drawer.png" target="_blank">wf-05-admin-resident-drawer.png</a></h3>
+            <img src="wireframes/wf-05-admin-resident-drawer.png" alt="Wireframe S05" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-05-admin-resident-drawer.png" target="_blank">cap-05-admin-resident-drawer.png</a></h3>
+            <img src="screenshots/cap-05-admin-resident-drawer.png" alt="Screenshot S05" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Slide-over Drawer 460px: Header SV + Badge, Khối Phòng/Hợp đồng/Ngày nhận, Lịch sử hóa đơn, CTA Chuyển phòng & Trả phòng (Chặn nếu còn nợ)</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S06</span>
+            <strong>Phòng & Giường</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/rooms</code>
+          </div>
+          <span class="wf-muted">Flow 3: Rooms & Visual Bed Map</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-06-admin-rooms.png" target="_blank">wf-06-admin-rooms.png</a></h3>
+            <img src="wireframes/wf-06-admin-rooms.png" alt="Wireframe S06" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-06-admin-rooms.png" target="_blank">cap-06-admin-rooms.png</a></h3>
+            <img src="screenshots/cap-06-admin-rooms.png" alt="Screenshot S06" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Summary bar công suất (4 phòng • 14 giường), Filter trạng thái/tòa/loại + Grid/List, 4 Card phòng tương tác với lưới ô giường (Có người / + Trống / Bảo trì)</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S07</span>
+            <strong>Drawer Xếp giường trống</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/rooms (Drawer)</code>
+          </div>
+          <span class="wf-muted">Flow 3 & 4.1: Bed Assignment</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-07-admin-room-bed-drawer.png" target="_blank">wf-07-admin-room-bed-drawer.png</a></h3>
+            <img src="wireframes/wf-07-admin-room-bed-drawer.png" alt="Wireframe S07" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-07-admin-room-bed-drawer.png" target="_blank">cap-07-admin-room-bed-drawer.png</a></h3>
+            <img src="screenshots/cap-07-admin-room-bed-drawer.png" alt="Screenshot S07" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Slide-over Drawer: Thông tin giường trống (Tòa A • A-102 • G-03 • 800.000đ), Danh sách SV chờ xếp phòng hoặc nhập tên, Xác nhận xếp giường</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S08</span>
+            <strong>Đăng ký nội trú</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/registrations</code>
+          </div>
+          <span class="wf-muted">Flow 2: Dormitory Registration Approval</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-08-admin-registrations.png" target="_blank">wf-08-admin-registrations.png</a></h3>
+            <img src="wireframes/wf-08-admin-registrations.png" alt="Wireframe S08" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-08-admin-registrations.png" target="_blank">cap-08-admin-registrations.png</a></h3>
+            <img src="screenshots/cap-08-admin-registrations.png" alt="Screenshot S08" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Segmented Tabs kèm bộ đếm (Tất cả 4, Chờ duyệt 2, Đã duyệt 1, Từ chối 1), Chỉ báo phòng trống/bảo trì theo nguyện vọng, Nút Duyệt / Từ chối / Xem chi tiết</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S09</span>
+            <strong>Modal Duyệt / Từ chối đơn</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/registrations (Modals)</code>
+          </div>
+          <span class="wf-muted">Flow 2: Approve & Reject Rules</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-09-admin-registration-modals.png" target="_blank">wf-09-admin-registration-modals.png</a></h3>
+            <img src="wireframes/wf-09-admin-registration-modals.png" alt="Wireframe S09" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-09-admin-registration-modal.png" target="_blank">cap-09-admin-registration-modal.png</a></h3>
+            <img src="screenshots/cap-09-admin-registration-modal.png" alt="Screenshot S09" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> 2 Modals nghiệp vụ song song: (1) Duyệt đơn & Xếp giường ngay (Chọn phòng B-201 + giường G-03); (2) Từ chối đơn bắt buộc lý do + 3 chip gợi ý nhanh</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S10</span>
+            <strong>Khoản thu & Điện nước</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/billing</code>
+          </div>
+          <span class="wf-muted">Flow 5: Metering & Billing</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-10-admin-billing.png" target="_blank">wf-10-admin-billing.png</a></h3>
+            <img src="wireframes/wf-10-admin-billing.png" alt="Wireframe S10" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-10-admin-billing.png" target="_blank">cap-10-admin-billing.png</a></h3>
+            <img src="screenshots/cap-10-admin-billing.png" alt="Screenshot S10" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> 3 KPI Tài chính viền trái 4px (Đã thu 2.712.500đ • 65.5%, Đóng 1 phần 447.500đ, Tổng nợ 1.427.500đ), Bộ lọc kỳ/công nợ, Bảng chỉ số Điện/Nước + Delta + Nợ còn lại</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN / STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S11</span>
+            <strong>Modal Hóa đơn & VietQR SePay</strong>
+            <span class="wf-tag">ADMIN / STUDENT</span>
+            <code>/admin/billing (Modal QR)</code>
+          </div>
+          <span class="wf-muted">Flow 5: SePay / VietQR One-shot Payment</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-11-admin-billing-vietqr.png" target="_blank">wf-11-admin-billing-vietqr.png</a></h3>
+            <img src="wireframes/wf-11-admin-billing-vietqr.png" alt="Wireframe S11" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-11-admin-billing-vietqr.png" target="_blank">cap-11-admin-billing-vietqr.png</a></h3>
+            <img src="screenshots/cap-11-admin-billing-vietqr.png" alt="Screenshot S11" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Bảng kê chi tiết (Tiền phòng + Điện + Nước), Khung VietQR động (Số tiền còn nợ 447.500đ + Nội dung KTX-202612-002), Nhập thu tiền / Đã thu đủ / Nhắc nợ</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S12</span>
+            <strong>Sự cố & Bảo trì (BQL)</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/maintenance</code>
+          </div>
+          <span class="wf-muted">Flow 6: Maintenance Dispatch</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-12-admin-maintenance.png" target="_blank">wf-12-admin-maintenance.png</a></h3>
+            <img src="wireframes/wf-12-admin-maintenance.png" alt="Wireframe S12" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-12-admin-maintenance.png" target="_blank">cap-12-admin-maintenance.png</a></h3>
+            <img src="screenshots/cap-12-admin-maintenance.png" alt="Screenshot S12" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Tab tiến độ (Tất cả 3, Mới tạo 1, Đang xử lý 1, Hoàn thành 1), Bảng phiếu kèm mức ưu tiên, Phân công KTV & Nghiệm thu kết quả, Nút + Gửi phiếu</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S13</span>
+            <strong>Thông báo KTX</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/notices</code>
+          </div>
+          <span class="wf-muted">Flow 7: In-App Notifications</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-13-admin-notices.png" target="_blank">wf-13-admin-notices.png</a></h3>
+            <img src="wireframes/wf-13-admin-notices.png" alt="Wireframe S13" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-13-admin-notices.png" target="_blank">cap-13-admin-notices.png</a></h3>
+            <img src="screenshots/cap-13-admin-notices.png" alt="Screenshot S13" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Filter theo danh mục & chưa đọc, Đánh dấu tất cả đã đọc, + Đăng thông báo, Thẻ thông báo phân cấp chưa đọc (viền trái nhấn) / đã đọc</div>
+      </article>
+    
+      <article class="screen-pair" data-role="ADMIN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S14</span>
+            <strong>Hồ sơ & Cài đặt</strong>
+            <span class="wf-tag">ADMIN</span>
+            <code>/admin/settings</code>
+          </div>
+          <span class="wf-muted">Flow 1 & 5: Profile & Utility Rates</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-14-admin-settings.png" target="_blank">wf-14-admin-settings.png</a></h3>
+            <img src="wireframes/wf-14-admin-settings.png" alt="Wireframe S14" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-14-admin-settings.png" target="_blank">cap-14-admin-settings.png</a></h3>
+            <img src="screenshots/cap-14-admin-settings.png" alt="Screenshot S14" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Layout 2 cột: Cột trái Hồ sơ tài khoản (Avatar, Họ tên, SĐT, Email chỉ đọc), Cột phải Cấu hình vận hành & Đơn giá (3.500đ/kWh, 15.000đ/m³, ngày chốt 25, hạn thu 20)</div>
+      </article>
+    
+      <article class="screen-pair" data-role="TECHNICIAN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S15</span>
+            <strong>Bảo trì (Kỹ thuật viên)</strong>
+            <span class="wf-tag">TECHNICIAN</span>
+            <code>/technician/maintenance</code>
+          </div>
+          <span class="wf-muted">Flow 6: Technician Execution & Acceptance</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-15-tech-maintenance.png" target="_blank">wf-15-tech-maintenance.png</a></h3>
+            <img src="wireframes/wf-15-tech-maintenance.png" alt="Wireframe S15" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-15-tech-maintenance.png" target="_blank">cap-15-tech-maintenance.png</a></h3>
+            <img src="screenshots/cap-15-tech-maintenance.png" alt="Screenshot S15" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Sidebar thu gọn 3 mục cho KTV, Bảng phiếu bảo trì (BT-2026-002 Đang xử lý + ghi chú phân công, nút Hoàn thành mở modal nhập kết quả & chi phí)</div>
+      </article>
+    
+      <article class="screen-pair" data-role="TECHNICIAN">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S16</span>
+            <strong>Thông báo (Kỹ thuật viên)</strong>
+            <span class="wf-tag">TECHNICIAN</span>
+            <code>/technician/notices</code>
+          </div>
+          <span class="wf-muted">Flow 6 & 7: Tech Notifications</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-16-tech-notices.png" target="_blank">wf-16-tech-notices.png</a></h3>
+            <img src="wireframes/wf-16-tech-notices.png" alt="Wireframe S16" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-16-tech-notices.png" target="_blank">cap-16-tech-notices.png</a></h3>
+            <img src="screenshots/cap-16-tech-notices.png" alt="Screenshot S16" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Thông báo phân công xử lý sự cố cho KTV (ẩn nút + Đăng thông báo của ADMIN), Thao tác đánh dấu đã đọc</div>
+      </article>
+    
+      <article class="screen-pair" data-role="STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S17</span>
+            <strong>Cổng Sinh viên (Đang lưu trú)</strong>
+            <span class="wf-tag">STUDENT</span>
+            <code>/student/portal</code>
+          </div>
+          <span class="wf-muted">Flow 7.3: Resident Student Dashboard</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-17-student-portal-resident.png" target="_blank">wf-17-student-portal-resident.png</a></h3>
+            <img src="wireframes/wf-17-student-portal-resident.png" alt="Wireframe S17" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-17-student-portal-resident.png" target="_blank">cap-17-student-portal-resident.png</a></h3>
+            <img src="screenshots/cap-17-student-portal-resident.png" alt="Screenshot S17" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Banner chào SV + Badge Đang lưu trú, 4 KPI cá nhân (A-101 • G-02, Đã duyệt, 1.427.500đ nợ, 1 sự cố), Danh sách hóa đơn cần thanh toán, Phiếu báo hỏng gần đây</div>
+      </article>
+    
+      <article class="screen-pair" data-role="STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S18</span>
+            <strong>Cổng SV (Chưa có phòng)</strong>
+            <span class="wf-tag">STUDENT (Mới)</span>
+            <code>/student/portal (Chờ duyệt)</code>
+          </div>
+          <span class="wf-muted">Flow 2: Student Registration Submission</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-18-student-portal-new.png" target="_blank">wf-18-student-portal-new.png</a></h3>
+            <img src="wireframes/wf-18-student-portal-new.png" alt="Wireframe S18" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-18-student-portal-new.png" target="_blank">cap-18-student-portal-new.png</a></h3>
+            <img src="screenshots/cap-18-student-portal-new.png" alt="Screenshot S18" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Banner SV mới (Đỗ Gia Hân • SV-2025011), 4 KPI trạng thái Chưa có phòng / Chờ duyệt / 0đ / 0, Khối trạng thái đơn đăng ký + CTA Nộp/Gửi lại đơn</div>
+      </article>
+    
+      <article class="screen-pair" data-role="STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S19</span>
+            <strong>Báo hỏng thiết bị (Sinh viên)</strong>
+            <span class="wf-tag">STUDENT</span>
+            <code>/student/maintenance</code>
+          </div>
+          <span class="wf-muted">Flow 6: Student Report & Progress Tracking</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-19-student-maintenance.png" target="_blank">wf-19-student-maintenance.png</a></h3>
+            <img src="wireframes/wf-19-student-maintenance.png" alt="Wireframe S19" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-19-student-maintenance.png" target="_blank">cap-19-student-maintenance.png</a></h3>
+            <img src="screenshots/cap-19-student-maintenance.png" alt="Screenshot S19" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Chỉ hiển thị phiếu thuộc phòng/người báo (Ownership), Timeline tiến độ 3 bước (1. Tiếp nhận → 2. Đang sửa → 3. Hoàn thành), Nút + Gửi phiếu báo hỏng</div>
+      </article>
+    
+      <article class="screen-pair" data-role="STUDENT">
+        <div class="pair-head">
+          <div class="pair-meta">
+            <span class="wf-btn wf-btn--primary" style="padding:3px 9px">S20</span>
+            <strong>Thông báo (Sinh viên)</strong>
+            <span class="wf-tag">STUDENT</span>
+            <code>/student/notices</code>
+          </div>
+          <span class="wf-muted">Flow 7: Student Notifications</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col">
+            <h3>Low-Fi Wireframe (Filled Containers) — <a href="wireframes/wf-20-student-notices.png" target="_blank">wf-20-student-notices.png</a></h3>
+            <img src="wireframes/wf-20-student-notices.png" alt="Wireframe S20" loading="lazy" />
+          </div>
+          <div class="pair-col">
+            <h3>Cap màn hình thực tế (1440×900 @2x) — <a href="screenshots/cap-20-student-notices.png" target="_blank">cap-20-student-notices.png</a></h3>
+            <img src="screenshots/cap-20-student-notices.png" alt="Screenshot S20" loading="lazy" />
+          </div>
+        </div>
+        <div class="pair-containers"><strong>Dữ liệu trong các container:</strong> Bộ lọc chưa đọc/danh mục cho sinh viên, Đánh dấu đã đọc/chưa đọc từng thông báo (hóa đơn mới, kết quả sửa chữa, nội quy)</div>
+      </article>
+    
+  </section>
+
+  <section id="tab-flows" class="panel">
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F00 · Kiến trúc điều hướng tổng thể & Phân quyền 3 Vai trò (RBAC)</strong><p class="wf-muted">Toàn bộ 20 màn hình Opossibim KTX ánh xạ theo vai trò ADMIN · TECHNICIAN · STUDENT</p></div>
+          <a href="flows/flow-00-system-overview.png" target="_blank" class="wf-btn">Mở PNG (flow-00-system-overview.png)</a>
+        </div>
+        <img src="flows/flow-00-system-overview.png" alt="Kiến trúc điều hướng tổng thể & Phân quyền 3 Vai trò (RBAC)" loading="lazy" />
+      </article>
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F01 · Flow 1: Đăng nhập Google, Xác thực D1 & Điều hướng RBAC</strong><p class="wf-muted">Luồng xác thực dùng chung giữa Worker (googleAuth.ts), D1 Sessions & React ProtectedRoute</p></div>
+          <a href="flows/flow-01-auth-onboarding.png" target="_blank" class="wf-btn">Mở PNG (flow-01-auth-onboarding.png)</a>
+        </div>
+        <img src="flows/flow-01-auth-onboarding.png" alt="Flow 1: Đăng nhập Google, Xác thực D1 & Điều hướng RBAC" loading="lazy" />
+      </article>
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F02 · Flow 2 & 3: Đăng ký nội trú → Duyệt đơn → Xếp giường trống</strong><p class="wf-muted">Kết nối liền mạch giữa Sinh viên (S18) → BQL Đơn đăng ký (S08/S09) → Sơ đồ Phòng & Giường (S06/S07)</p></div>
+          <a href="flows/flow-02-registration-checkin.png" target="_blank" class="wf-btn">Mở PNG (flow-02-registration-checkin.png)</a>
+        </div>
+        <img src="flows/flow-02-registration-checkin.png" alt="Flow 2 & 3: Đăng ký nội trú → Duyệt đơn → Xếp giường trống" loading="lazy" />
+      </article>
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F03 · Flow 4: Quản lý Lưu trú — Chuyển phòng & Thanh lý Trả phòng</strong><p class="wf-muted">Ràng buộc toàn vẹn: Kiểm tra phân khu giới tính khi chuyển phòng & Chặn trả phòng nếu công nợ > 0</p></div>
+          <a href="flows/flow-03-transfer-checkout.png" target="_blank" class="wf-btn">Mở PNG (flow-03-transfer-checkout.png)</a>
+        </div>
+        <img src="flows/flow-03-transfer-checkout.png" alt="Flow 4: Quản lý Lưu trú — Chuyển phòng & Thanh lý Trả phòng" loading="lazy" />
+      </article>
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F04 · Flow 5: Chốt Điện Nước, Lập Hóa Đơn & Thanh Toán VietQR / SePay</strong><p class="wf-muted">Kiểm soát chỉ số new >= old, tính tiền tự động & đối soát QR 1 lần qua Webhook SePay</p></div>
+          <a href="flows/flow-04-billing-sepay.png" target="_blank" class="wf-btn">Mở PNG (flow-04-billing-sepay.png)</a>
+        </div>
+        <img src="flows/flow-04-billing-sepay.png" alt="Flow 5: Chốt Điện Nước, Lập Hóa Đơn & Thanh Toán VietQR / SePay" loading="lazy" />
+      </article>
+    
+      <article class="flow-card">
+        <div class="pair-head" style="padding:0;border:none;background:transparent">
+          <div><strong>F05 · Flow 6 & 7: Quy trình Báo hỏng & Bảo trì liên thông 3 Vai trò</strong><p class="wf-muted">STUDENT tạo phiếu (S19) → ADMIN phân công KTV (S12) → TECHNICIAN sửa chữa & nghiệm thu (S15) → Auto Thông báo (S20)</p></div>
+          <a href="flows/flow-05-maintenance-3roles.png" target="_blank" class="wf-btn">Mở PNG (flow-05-maintenance-3roles.png)</a>
+        </div>
+        <img src="flows/flow-05-maintenance-3roles.png" alt="Flow 6 & 7: Quy trình Báo hỏng & Bảo trì liên thông 3 Vai trò" loading="lazy" />
+      </article>
+    
+  </section>
+
+  <section id="tab-matrix" class="panel">
+    <table class="matrix-table">
+      <thead><tr><th>Mã</th><th>Màn hình</th><th>Vai trò</th><th>Route</th><th>Flow</th><th>Dữ liệu điền trong từng Container</th></tr></thead>
+      <tbody>
+        <tr><td><strong>S01</strong></td><td>Đăng nhập Google</td><td>Public</td><td><code>/login</code></td><td>Flow 1: Auth & RBAC</td><td>Logo KTX ITC (80×80), Card đăng nhập, Hướng dẫn tự phân luồng vai trò, Nút Google Sign-In OAuth 2.0, Vùng hiển thị lỗi 403/503</td></tr><tr><td><strong>S02</strong></td><td>Chặn vượt quyền 403</td><td>STUDENT</td><td><code>/admin/* (Student)</code></td><td>Flow 1: Auth & RBAC</td><td>ProtectedRoute Guard, Icon ShieldAlert, Mã lỗi 403, Thông báo vai trò hiện tại (STUDENT), Nút quay về /student/portal</td></tr><tr><td><strong>S03</strong></td><td>Tổng quan KTX</td><td>ADMIN</td><td><code>/admin/dashboard</code></td><td>Flow 3 & 7: Operations Dashboard</td><td>4 KPI Cards (4/14 giường, 3/4 phòng, 2.71M thu tháng 12, 4 chờ xử lý), BarChart 2 chuỗi (Phí phòng + Điện nước), DonutChart giường, Đơn gần đây + Duyệt nhanh</td></tr><tr><td><strong>S04</strong></td><td>Sinh viên nội trú</td><td>ADMIN</td><td><code>/admin/residents</code></td><td>Flow 4: Resident Lifecycle</td><td>Toolbar (Tìm kiếm, Bộ lọc đa điều kiện, Xuất CSV, + Thêm SV), Bảng 6 cột dữ liệu chuẩn tabular-nums, Badge lưu trú & phí, Menu thao tác (...)</td></tr><tr><td><strong>S05</strong></td><td>Drawer Hồ sơ SV</td><td>ADMIN</td><td><code>/admin/residents (Drawer)</code></td><td>Flow 4: Check-in / Transfer / Check-out</td><td>Slide-over Drawer 460px: Header SV + Badge, Khối Phòng/Hợp đồng/Ngày nhận, Lịch sử hóa đơn, CTA Chuyển phòng & Trả phòng (Chặn nếu còn nợ)</td></tr><tr><td><strong>S06</strong></td><td>Phòng & Giường</td><td>ADMIN</td><td><code>/admin/rooms</code></td><td>Flow 3: Rooms & Visual Bed Map</td><td>Summary bar công suất (4 phòng • 14 giường), Filter trạng thái/tòa/loại + Grid/List, 4 Card phòng tương tác với lưới ô giường (Có người / + Trống / Bảo trì)</td></tr><tr><td><strong>S07</strong></td><td>Drawer Xếp giường trống</td><td>ADMIN</td><td><code>/admin/rooms (Drawer)</code></td><td>Flow 3 & 4.1: Bed Assignment</td><td>Slide-over Drawer: Thông tin giường trống (Tòa A • A-102 • G-03 • 800.000đ), Danh sách SV chờ xếp phòng hoặc nhập tên, Xác nhận xếp giường</td></tr><tr><td><strong>S08</strong></td><td>Đăng ký nội trú</td><td>ADMIN</td><td><code>/admin/registrations</code></td><td>Flow 2: Dormitory Registration Approval</td><td>Segmented Tabs kèm bộ đếm (Tất cả 4, Chờ duyệt 2, Đã duyệt 1, Từ chối 1), Chỉ báo phòng trống/bảo trì theo nguyện vọng, Nút Duyệt / Từ chối / Xem chi tiết</td></tr><tr><td><strong>S09</strong></td><td>Modal Duyệt / Từ chối đơn</td><td>ADMIN</td><td><code>/admin/registrations (Modals)</code></td><td>Flow 2: Approve & Reject Rules</td><td>2 Modals nghiệp vụ song song: (1) Duyệt đơn & Xếp giường ngay (Chọn phòng B-201 + giường G-03); (2) Từ chối đơn bắt buộc lý do + 3 chip gợi ý nhanh</td></tr><tr><td><strong>S10</strong></td><td>Khoản thu & Điện nước</td><td>ADMIN</td><td><code>/admin/billing</code></td><td>Flow 5: Metering & Billing</td><td>3 KPI Tài chính viền trái 4px (Đã thu 2.712.500đ • 65.5%, Đóng 1 phần 447.500đ, Tổng nợ 1.427.500đ), Bộ lọc kỳ/công nợ, Bảng chỉ số Điện/Nước + Delta + Nợ còn lại</td></tr><tr><td><strong>S11</strong></td><td>Modal Hóa đơn & VietQR SePay</td><td>ADMIN / STUDENT</td><td><code>/admin/billing (Modal QR)</code></td><td>Flow 5: SePay / VietQR One-shot Payment</td><td>Bảng kê chi tiết (Tiền phòng + Điện + Nước), Khung VietQR động (Số tiền còn nợ 447.500đ + Nội dung KTX-202612-002), Nhập thu tiền / Đã thu đủ / Nhắc nợ</td></tr><tr><td><strong>S12</strong></td><td>Sự cố & Bảo trì (BQL)</td><td>ADMIN</td><td><code>/admin/maintenance</code></td><td>Flow 6: Maintenance Dispatch</td><td>Tab tiến độ (Tất cả 3, Mới tạo 1, Đang xử lý 1, Hoàn thành 1), Bảng phiếu kèm mức ưu tiên, Phân công KTV & Nghiệm thu kết quả, Nút + Gửi phiếu</td></tr><tr><td><strong>S13</strong></td><td>Thông báo KTX</td><td>ADMIN</td><td><code>/admin/notices</code></td><td>Flow 7: In-App Notifications</td><td>Filter theo danh mục & chưa đọc, Đánh dấu tất cả đã đọc, + Đăng thông báo, Thẻ thông báo phân cấp chưa đọc (viền trái nhấn) / đã đọc</td></tr><tr><td><strong>S14</strong></td><td>Hồ sơ & Cài đặt</td><td>ADMIN</td><td><code>/admin/settings</code></td><td>Flow 1 & 5: Profile & Utility Rates</td><td>Layout 2 cột: Cột trái Hồ sơ tài khoản (Avatar, Họ tên, SĐT, Email chỉ đọc), Cột phải Cấu hình vận hành & Đơn giá (3.500đ/kWh, 15.000đ/m³, ngày chốt 25, hạn thu 20)</td></tr><tr><td><strong>S15</strong></td><td>Bảo trì (Kỹ thuật viên)</td><td>TECHNICIAN</td><td><code>/technician/maintenance</code></td><td>Flow 6: Technician Execution & Acceptance</td><td>Sidebar thu gọn 3 mục cho KTV, Bảng phiếu bảo trì (BT-2026-002 Đang xử lý + ghi chú phân công, nút Hoàn thành mở modal nhập kết quả & chi phí)</td></tr><tr><td><strong>S16</strong></td><td>Thông báo (Kỹ thuật viên)</td><td>TECHNICIAN</td><td><code>/technician/notices</code></td><td>Flow 6 & 7: Tech Notifications</td><td>Thông báo phân công xử lý sự cố cho KTV (ẩn nút + Đăng thông báo của ADMIN), Thao tác đánh dấu đã đọc</td></tr><tr><td><strong>S17</strong></td><td>Cổng Sinh viên (Đang lưu trú)</td><td>STUDENT</td><td><code>/student/portal</code></td><td>Flow 7.3: Resident Student Dashboard</td><td>Banner chào SV + Badge Đang lưu trú, 4 KPI cá nhân (A-101 • G-02, Đã duyệt, 1.427.500đ nợ, 1 sự cố), Danh sách hóa đơn cần thanh toán, Phiếu báo hỏng gần đây</td></tr><tr><td><strong>S18</strong></td><td>Cổng SV (Chưa có phòng)</td><td>STUDENT (Mới)</td><td><code>/student/portal (Chờ duyệt)</code></td><td>Flow 2: Student Registration Submission</td><td>Banner SV mới (Đỗ Gia Hân • SV-2025011), 4 KPI trạng thái Chưa có phòng / Chờ duyệt / 0đ / 0, Khối trạng thái đơn đăng ký + CTA Nộp/Gửi lại đơn</td></tr><tr><td><strong>S19</strong></td><td>Báo hỏng thiết bị (Sinh viên)</td><td>STUDENT</td><td><code>/student/maintenance</code></td><td>Flow 6: Student Report & Progress Tracking</td><td>Chỉ hiển thị phiếu thuộc phòng/người báo (Ownership), Timeline tiến độ 3 bước (1. Tiếp nhận → 2. Đang sửa → 3. Hoàn thành), Nút + Gửi phiếu báo hỏng</td></tr><tr><td><strong>S20</strong></td><td>Thông báo (Sinh viên)</td><td>STUDENT</td><td><code>/student/notices</code></td><td>Flow 7: Student Notifications</td><td>Bộ lọc chưa đọc/danh mục cho sinh viên, Đánh dấu đã đọc/chưa đọc từng thông báo (hóa đơn mới, kết quả sửa chữa, nội quy)</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+function showTab(id, btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('is-active'));
+  document.getElementById('tab-'+id).classList.add('is-active');
+  btn.classList.add('is-active');
+}
+function filterRole(role, btn){
+  document.querySelectorAll('.filter-chip').forEach(b=>b.classList.remove('is-active'));
+  btn.classList.add('is-active');
+  document.querySelectorAll('.screen-pair').forEach(el=>{
+    el.style.display = (role==='ALL' || el.dataset.role===role || (role==='Public' && (el.dataset.role==='Public' || el.querySelector('.pair-meta strong').textContent.includes('403')))) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

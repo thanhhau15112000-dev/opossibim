@@ -14,7 +14,9 @@
     "db:migrate": "prisma migrate dev",
     "db:constraints": "prisma db execute --file prisma/sql/constraints.sql --schema prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test:d1": "node d1-constraints.test.mjs",
+    "test:phase1": "node d1-constraints.test.mjs && node google-auth.test.mjs && node phase1-api.test.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -161,6 +161,7 @@ export function ClassesView({
   const [roomType, setRoomType] = useState('PHÒNG 4 GIƯỜNG • TIÊU CHUẨN');
   const [monthlyPrice, setMonthlyPrice] = useState('800000');
   const [capacity, setCapacity] = useState('4');
+  const [roomFormErrors, setRoomFormErrors] = useState<Record<string, string>>({});
 
   // Slide-over Drawer (Assign empty bed OR inspect/transfer/checkout occupied bed)
   const [drawer, setDrawer] = useState<DrawerState>(null);
@@ -245,9 +246,24 @@ export function ClassesView({
 
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomCode.trim()) return;
-    const cap = Math.max(1, Math.min(8, Number(capacity) || 4));
-    const price = Math.max(0, monthlyPrice.trim() ? Number(monthlyPrice) : 800000);
+    const errs: Record<string, string> = {};
+    if (!building.trim()) errs.building = t('common.errRequired');
+    if (roomCode.trim().length < 2) errs.roomCode = t('rooms.errRoomCodeMin');
+    const parsedCap = Number(capacity);
+    if (!Number.isInteger(parsedCap) || parsedCap < 1 || parsedCap > 12) {
+      errs.capacity = t('rooms.errCapacityRange');
+    }
+    const parsedPrice = monthlyPrice.trim() ? Number(monthlyPrice) : 800000;
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      errs.monthlyPrice = t('common.errNonNegative');
+    }
+    if (Object.keys(errs).length > 0) {
+      setRoomFormErrors(errs);
+      return;
+    }
+    setRoomFormErrors({});
+    const cap = parsedCap;
+    const price = parsedPrice;
     const amenities = ROOM_TYPE_PRESETS[roomType]?.amenities ?? ['Giường tầng', 'Wi-Fi'];
 
     if (editingRoom) {
@@ -996,29 +1012,54 @@ export function ClassesView({
           </>
         }
       >
-        <form id="add-room-form" className="form-grid" onSubmit={handleSaveRoom}>
+        <form id="add-room-form" className="form-grid" noValidate onSubmit={handleSaveRoom}>
           <div className="settings-grid-2">
-            {import.meta.env.MODE !== 'staging' ? (
-              <Input id="room-building" label={t('rooms.fieldBuilding')} value={building}
-                onChange={(e) => setBuilding(e.target.value)} required />
-            ) : <Select
-              id="room-building"
-              label={t('rooms.fieldBuilding')}
-              value={building}
-              onChange={(e) => setBuilding(e.target.value)}
-              options={[
-                { value: 'Tòa A', label: localizeLabel('Tòa A', lang) },
-                { value: 'Tòa B', label: localizeLabel('Tòa B', lang) },
-              ]}
-            />}
-            <Input
-              id="room-code"
-              label={t('rooms.fieldRoomCode')}
-              placeholder={t('rooms.fieldRoomCodePlaceholder')}
-              value={roomCode}
-              onChange={(e) => setRoomCode(e.target.value)}
-              required
-            />
+            <div className="stack-col">
+              {import.meta.env.MODE !== 'staging' ? (
+                <Input
+                  id="room-building"
+                  label={t('rooms.fieldBuilding')}
+                  value={building}
+                  onChange={(e) => {
+                    setBuilding(e.target.value);
+                    if (roomFormErrors.building) {
+                      setRoomFormErrors((prev) => ({ ...prev, building: '' }));
+                    }
+                  }}
+                />
+              ) : (
+                <Select
+                  id="room-building"
+                  label={t('rooms.fieldBuilding')}
+                  value={building}
+                  onChange={(e) => setBuilding(e.target.value)}
+                  options={[
+                    { value: 'Tòa A', label: localizeLabel('Tòa A', lang) },
+                    { value: 'Tòa B', label: localizeLabel('Tòa B', lang) },
+                  ]}
+                />
+              )}
+              {roomFormErrors.building && (
+                <span className="field-error">{roomFormErrors.building}</span>
+              )}
+            </div>
+            <div className="stack-col">
+              <Input
+                id="room-code"
+                label={t('rooms.fieldRoomCode')}
+                placeholder={t('rooms.fieldRoomCodePlaceholder')}
+                value={roomCode}
+                onChange={(e) => {
+                  setRoomCode(e.target.value);
+                  if (roomFormErrors.roomCode) {
+                    setRoomFormErrors((prev) => ({ ...prev, roomCode: '' }));
+                  }
+                }}
+              />
+              {roomFormErrors.roomCode && (
+                <span className="field-error">{roomFormErrors.roomCode}</span>
+              )}
+            </div>
           </div>
           <Select
             id="room-type"
@@ -1041,26 +1082,44 @@ export function ClassesView({
             ]}
           />
           <div className="settings-grid-2">
-            <Input
-              id="room-price"
-              type="number"
-              min={0}
-              step={50000}
-              label={t('rooms.fieldPrice')}
-              value={monthlyPrice}
-              onChange={(e) => setMonthlyPrice(e.target.value)}
-              required
-            />
-            <Input
-              id="room-capacity"
-              type="number"
-              min={editingRoom ? Math.max(1, editingRoom.occupied) : 1}
-              max={8}
-              label={t('rooms.fieldCapacity')}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              required
-            />
+            <div className="stack-col">
+              <Input
+                id="room-price"
+                type="number"
+                min={0}
+                step={50000}
+                label={t('rooms.fieldPrice')}
+                value={monthlyPrice}
+                onChange={(e) => {
+                  setMonthlyPrice(e.target.value);
+                  if (roomFormErrors.monthlyPrice) {
+                    setRoomFormErrors((prev) => ({ ...prev, monthlyPrice: '' }));
+                  }
+                }}
+              />
+              {roomFormErrors.monthlyPrice && (
+                <span className="field-error">{roomFormErrors.monthlyPrice}</span>
+              )}
+            </div>
+            <div className="stack-col">
+              <Input
+                id="room-capacity"
+                type="number"
+                min={editingRoom ? Math.max(1, editingRoom.occupied) : 1}
+                max={12}
+                label={t('rooms.fieldCapacity')}
+                value={capacity}
+                onChange={(e) => {
+                  setCapacity(e.target.value);
+                  if (roomFormErrors.capacity) {
+                    setRoomFormErrors((prev) => ({ ...prev, capacity: '' }));
+                  }
+                }}
+              />
+              {roomFormErrors.capacity && (
+                <span className="field-error">{roomFormErrors.capacity}</span>
+              )}
+            </div>
           </div>
         </form>
       </Modal>
