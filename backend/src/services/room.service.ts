@@ -1,68 +1,48 @@
-import { RoomStatus, RoomType } from '@prisma/client';
-import { roomModel } from '../models/room.model.js';
-import { AppError } from '../utils/appError.js';
+import type { CreateRoomInput } from '../models/room.model.js';
+import { HttpError } from '../utils/httpError.js';
 
-export interface CreateRoomInput {
-  buildingCode: string;
-  roomCode: string;
-  floor: number;
-  roomType: RoomType;
-  capacity: number;
-  monthlyPrice: number;
+// Occupancy comes from active stays. Never expose residents in this catalog.
+const listRoomsSql = `
+  SELECT r.id, b.code AS buildingCode, b.name AS buildingName,
+    r.room_code AS roomCode, r.room_type AS roomType, r.floor,
+    r.capacity, r.monthly_price AS monthlyPrice,
+    COUNT(b2.id) AS bedCount, COUNT(s.id) AS occupiedBeds,
+    CASE WHEN r.maintenance THEN 'MAINTENANCE'
+      WHEN COUNT(s.id)=r.capacity THEN 'FULL'
+      WHEN SUM(CASE WHEN b2.id IS NOT NULL AND b2.maintenance=0 AND s.id IS NULL THEN 1 ELSE 0 END)=0
+      THEN 'MAINTENANCE' ELSE 'AVAILABLE' END AS status
+  FROM rooms r JOIN buildings b ON b.id=r.building_id
+  LEFT JOIN beds b2 ON b2.room_id=r.id
+  LEFT JOIN stays s ON s.bed_id=b2.id AND s.status='ACTIVE'
+  WHERE b.is_active=1 GROUP BY r.id ORDER BY b.code, r.room_code`;
+
+export function createRoomService(db: D1Database) {
+  return {
+    async list() {
+      const { results } = await db.prepare(listRoomsSql).all<Record<string, unknown>>();
+      return results.map(room => ({ ...room, occupants: [] }));
+    },
+
+    async create(input: CreateRoomInput) {
+      const building = await db.prepare('SELECT id FROM buildings WHERE code=? AND is_active=1')
+        .bind(input.buildingCode).first<{ id: string }>();
+      if (!building) throw new HttpError(404);
+      const id = crypto.randomUUID();
+      try {
+        await db.batch([
+          db.prepare('INSERT INTO rooms(id,building_id,room_code,floor,room_type,capacity,monthly_price) VALUES(?,?,?,?,?,?,?)')
+            .bind(id, building.id, input.roomCode, input.floor, input.roomType, input.capacity, input.monthlyPrice),
+          ...Array.from({ length: input.capacity }, (_, i) =>
+            db.prepare('INSERT INTO beds(id,room_id,bed_code) VALUES(?,?,?)')
+              .bind(crypto.randomUUID(), id, 'G-' + String(i + 1).padStart(2, '0'))),
+        ]);
+      } catch (error) {
+        if (String(error).includes('UNIQUE constraint failed')) throw new HttpError(409);
+        throw error;
+      }
+      return { id, ...input };
+    },
+  };
 }
 
-export const roomService = {
-  async listRooms(filters?: { buildingId?: string; status?: RoomStatus }) {
-    const rooms = await roomModel.findAll(filters);
-    return rooms.map((room) => {
-      const occupiedBeds = room.beds.filter((b) => b.status === 'OCCUPIED').length;
-      const availableBeds = room.beds.filter((b) => b.status === 'AVAILABLE').length;
-      const maintenanceBeds = room.beds.filter((b) => b.status === 'MAINTENANCE').length;
-
-      return {
-        id: room.id,
-        buildingId: room.buildingId,
-        buildingCode: room.building.code,
-        buildingName: room.building.name,
-        roomCode: room.roomCode,
-        floor: room.floor,
-        roomType: room.roomType,
-        capacity: room.capacity,
-        monthlyPrice: Number(room.monthlyPrice),
-        status: room.status,
-        occupiedBeds,
-        availableBeds,
-        maintenanceBeds,
-        beds: room.beds.map((bed) => ({
-          id: bed.id,
-          bedCode: bed.bedCode,
-          status: bed.status,
-          notes: bed.notes,
-        })),
-        occupants: room.stays.map((stay) => ({
-          stayId: stay.id,
-          studentId: stay.studentId,
-          studentCode: stay.student.studentCode,
-          fullName: stay.student.user.fullName,
-          bedCode: stay.bed.bedCode,
-        })),
-      };
-    });
-  },
-
-  async createRoom(input: CreateRoomInput) {
-    const building = await roomModel.findBuildingByCodeOrName(input.buildingCode);
-    if (!building) {
-      throw AppError.notFound(`Không tìm thấy tòa nhà "${input.buildingCode}"`);
-    }
-
-    return roomModel.createRoomWithBeds({
-      buildingId: building.id,
-      roomCode: input.roomCode,
-      floor: input.floor,
-      roomType: input.roomType,
-      capacity: input.capacity,
-      monthlyPrice: input.monthlyPrice,
-    });
-  },
-};
+export type RoomService = ReturnType<typeof createRoomService>;

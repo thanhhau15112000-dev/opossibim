@@ -1,5 +1,4 @@
 export { Avatar, type AvatarProps, type AvatarSize } from './Avatar';
-export { AttendanceToggle, type AttendanceStatus, type AttendanceToggleProps } from './AttendanceToggle';
 export { Badge, type BadgeProps, type BadgeTone, type BadgeVariant } from './Badge';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardAccent, type CardProps } from './Card';

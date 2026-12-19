@@ -21,7 +21,6 @@ export class ApiError extends Error {
 
 export interface ApiClientConfig {
   baseUrl?: string;
-  getToken?: () => string | null;
 }
 
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
@@ -56,11 +55,6 @@ export function createApiClient(config: ApiClientConfig = {}) {
 
     if (body !== undefined && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
-    }
-
-    const token = config.getToken?.();
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
     }
 
     const response = await fetch(url, {

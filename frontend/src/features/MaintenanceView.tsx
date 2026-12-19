@@ -29,10 +29,10 @@ import type {
   MaintenanceStatus,
   MaintenanceTicket,
   Resident,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
-export interface AttendanceViewProps {
+export interface MaintenanceViewProps {
   tickets: MaintenanceTicket[];
   rooms: DormRoom[];
   residents?: Resident[];
@@ -66,14 +66,14 @@ const TECHNICIANS = [
 
 const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất'];
 
-export function AttendanceView({
+export function MaintenanceView({
   tickets,
   rooms,
   residents = [],
   onCreateTicket,
   onAssignTicket,
   onCompleteTicket,
-}: AttendanceViewProps) {
+}: MaintenanceViewProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const lang = i18n.language === 'en' ? 'en' : 'vi';

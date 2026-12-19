@@ -26,37 +26,6 @@ export interface AuthUser {
   studentCode?: string;
 }
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface RegisterRequest {
-  email: string;
-  password: string;
-  fullName: string;
-  studentCode: string;
-  phone?: string;
-  faculty?: string;
-  className?: string;
-}
-
-export interface UpdateProfileRequest {
-  fullName?: string;
-  email?: string;
-  phone?: string;
-}
-
-export interface ChangePasswordRequest {
-  currentPassword: string;
-  newPassword: string;
-}
-
-export interface LoginResponse {
-  accessToken: string;
-  user: AuthUser;
-}
-
 export interface HealthResponse {
   status: 'ok';
   service?: string;

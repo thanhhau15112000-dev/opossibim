@@ -13,7 +13,7 @@ import type {
   MaintenanceTicket,
   NavSection,
   RegistrationStatus,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
 export interface DashboardViewProps {

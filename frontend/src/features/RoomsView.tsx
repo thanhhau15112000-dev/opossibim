@@ -41,10 +41,10 @@ import type {
   InvoiceStatus,
   Resident,
   RoomFilter,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
-export interface ClassesViewProps {
+export interface RoomsViewProps {
   rooms: DormRoom[];
   residents: Resident[];
   registrations: DormRegistration[];
@@ -132,7 +132,7 @@ const matchRoomCategory = (roomType: string, category: RoomTypeCategory) => {
   return upper.includes('TIÊU CHUẨN');
 };
 
-export function ClassesView({
+export function RoomsView({
   rooms,
   residents,
   registrations,
@@ -142,7 +142,7 @@ export function ClassesView({
   onUpdateRoom,
   onTransferOccupant,
   onCheckoutOccupant,
-}: ClassesViewProps) {
+}: RoomsViewProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'vi';
   const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 240 });

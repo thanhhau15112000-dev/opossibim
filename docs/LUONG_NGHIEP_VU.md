@@ -16,14 +16,14 @@ Hệ thống gồm **3 vai trò chính**:
 
 | Module / Chức năng | Ban quản lý (`ADMIN`) | Kỹ thuật viên (`TECHNICIAN`) | Sinh viên (`STUDENT`) |
 | :--- | :---: | :---: | :---: |
-| Đăng nhập bằng Google và xem hồ sơ cá nhân | Có | Có | Có |
+| Đăng nhập bằng Google và xem hồ sơ cá nhân | ✅ | ✅ | ✅ |
 | Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ | ✅ |
 | Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | ❌ | Chỉ xem hồ sơ bản thân |
 | Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem phòng liên quan sự cố | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
 | Gửi đơn đăng ký nội trú | ❌ | ❌ | ✅ |
 | Duyệt / Từ chối đơn đăng ký nội trú | ✅ | ❌ | ❌ |
 | Xếp giường / Nhận phòng / Chuyển phòng / Trả phòng | ✅ | ❌ | Chỉ xem lịch sử lưu trú của mình |
-| Lập hóa đơn và thu phí | Phát hành, đối soát | — | Xem và thanh toán hóa đơn cá nhân qua SePay |
+| Lập hóa đơn và thu phí | Phát hành, đối soát, ghi nhận tiền mặt | — | Xem và thanh toán hóa đơn cá nhân qua SePay |
 | Gửi phiếu báo hỏng thiết bị phòng ở | ✅ (tạo hộ nếu cần) | ❌ | ✅ (chỉ phòng mình đang ở) |
 | Phân công Kỹ thuật viên xử lý sự cố | ✅ | ❌ | ❌ |
 | Cập nhật tiến độ xử lý sự cố (`Đang xử lý` -> `Hoàn thành`) | ✅ | ✅ (chỉ phiếu được phân công) | ❌ |
@@ -49,7 +49,7 @@ flowchart TD
 
     G --> H["Hàng tháng/kỳ: BQL lập hóa đơn<br/>(Phòng + Điện nước mới >= cũ)"]
     H --> H1["Gửi thông báo hóa đơn mới"]
-    H1 --> H2["Thanh toán đủ một lần qua QR SePay"]
+    H1 --> H2["Thanh toán đủ một lần qua QR SePay<br/>hoặc nộp tiền mặt tại văn phòng"]
 
     G --> I["SV gửi phiếu báo hỏng thiết bị<br/>(Trạng thái: Mới tạo)"]
     I --> I1["BQL tiếp nhận & phân công KTV"]
@@ -90,7 +90,7 @@ flowchart TD
 ### Luồng 2: Đăng ký nội trú & Duyệt đơn
 
 - **Tác nhân**: Sinh viên (`STUDENT`), Ban quản lý (`ADMIN`).
-- **Tiền điều kiện**: Sinh viên có tài khoản hoạt động, chưa có hợp đồng đang lưu trú và chưa có đơn nào đang ở trạng thái `Chờ duyệt`.
+- **Tiền điều kiện**: Sinh viên có tài khoản hoạt động và chưa có đơn nào đang ở trạng thái `Chờ duyệt`. Mỗi đơn gắn với một kỳ ở (`semester`).
 - **Vòng đời trạng thái đơn**:
 
 ```mermaid
@@ -98,12 +98,13 @@ stateDiagram-v2
     [*] --> ChoDuyet: SV nộp đơn (chọn Tòa / Loại phòng)
     ChoDuyet --> DaDuyet: BQL nhấn Duyệt
     ChoDuyet --> TuChoi: BQL nhấn Từ chối (bắt buộc có lý do)
-    DaDuyet --> [*]: Chuyển sang Luồng 4 (Xếp giường)
+    DaDuyet --> [*]: Chuyển sang Luồng 4 (Xếp giường) hoặc giữ chỗ hiện tại nếu là đơn gia hạn
     TuChoi --> [*]
 ```
 
 - **Quy tắc nghiệp vụ**:
   - Sinh viên chọn **Tòa nhà** và **Loại phòng** mong muốn, nộp đơn online.
+  - Sinh viên đang ở muốn ở tiếp kỳ sau thì nộp **đơn gia hạn** cho kỳ mới. Đơn được duyệt thì giữ nguyên giường và lần ở hiện tại. Hết kỳ mà không gia hạn thì làm thủ tục trả phòng (mục 4.3).
   - Ban quản lý xem danh sách đơn (lọc theo trạng thái `Chờ duyệt` / `Đã duyệt` / `Từ chối`).
   - Khi **Từ chối**, hệ thống **bắt buộc** nhập `lý do từ chối` (không cho phép để trống).
   - Ngay khi đơn chuyển trạng thái (`Đã duyệt` hoặc `Từ chối`), hệ thống tự động tạo **Thông báo trong ứng dụng** gửi tới tài khoản Sinh viên đó.
@@ -114,14 +115,14 @@ stateDiagram-v2
 
 - **Tác nhân**: Ban quản lý (`ADMIN`).
 - **Cấu trúc phân cấp**: `Tòa nhà (Building)` -> `Phòng (Room)` -> `Giường (Bed)`.
-- **Trạng thái giường & Quy ước màu sắc trên sơ đồ phòng**:
-  - `TRỐNG` (`AVAILABLE`) — **Màu xanh lá**: Có thể xếp sinh viên vào ở.
-  - `ĐANG Ở` (`OCCUPIED`) — **Màu xanh dương / đỏ nhạt**: Đang có 1 sinh viên lưu trú, gắn với hợp đồng hiện hành.
-  - `BẢO TRÌ` (`MAINTENANCE`) — **Màu vàng / cam**: Tạm khóa do hỏng hóc, không cho phép xếp sinh viên.
+- **Tình trạng giường & Quy ước màu sắc trên sơ đồ phòng** (suy ra từ lần ở đang hiệu lực và cờ bảo trì, không lưu thành cột riêng):
+  - **Trống** — **Màu xanh lá**: Không có lần ở đang hiệu lực và không bảo trì. Có thể xếp sinh viên.
+  - **Đang ở** — **Màu xanh dương**: Có 1 lần ở đang hiệu lực.
+  - **Bảo trì** — **Màu vàng / cam**: Giường hoặc phòng đang bảo trì, không nhận người mới.
 - **Quy tắc nghiệp vụ**:
   - Mã phòng phải là **duy nhất trong cùng một tòa nhà** (`UNIQUE(building_id, room_code)`).
   - Số lượng giường tạo ra không vượt quá **sức chứa (capacity)** của phòng.
-  - Không cho phép xóa Tòa nhà / Phòng / Giường đang có sinh viên lưu trú (`OCCUPIED`).
+  - Không cho phép xóa Tòa nhà / Phòng / Giường đang có sinh viên lưu trú.
 
 ---
 
@@ -131,14 +132,13 @@ Ban quản lý chọn khu nam hoặc nữ cho từng tòa. Với tòa hỗn hợ
 
 Sơ đồ cho phép lọc theo tòa, tầng, khu và trạng thái. Mỗi phòng hiển thị số người ở, số giường bảo trì và số chỗ có thể nhận thêm. Mở phòng để xem từng giường và sinh viên đang ở.
 
-| Trạng thái | Điều kiện xét theo thứ tự |
+| Trạng thái phòng | Điều kiện xét theo thứ tự |
 |---|---|
-| Tạm ngưng | Tòa ngừng hoạt động hoặc phòng bảo trì. Vẫn hiển thị người đang ở. |
-| Chưa bố trí giường | Phòng chưa có giường. |
-| Trống | Chưa có người ở và còn giường nhận được. |
-| Còn chỗ | Đã có người ở và còn giường nhận được. |
-| Đầy | Tất cả giường đã có người ở. |
-| Hết chỗ khả dụng | Các giường chưa có người đều đang bảo trì. |
+| Bảo trì (`MAINTENANCE`) | Phòng đang bảo trì, hoặc mọi giường chưa có người đều đang bảo trì. Vẫn hiển thị người đang ở. |
+| Đầy (`FULL`) | Tất cả giường đã có người ở. |
+| Còn chỗ (`AVAILABLE`) | Còn ít nhất một giường trống không bảo trì. |
+
+Tòa ngừng hoạt động không hiện trên sơ đồ. Khi tạo phòng, hệ thống tạo luôn đủ giường theo sức chứa.
 
 Chỉ đếm giường đã tạo, chưa có người và không bảo trì trong phòng đang nhận người. Giường có người nhưng cần sửa vẫn ghi nhận người ở và hiển thị cảnh báo bảo trì.
 
@@ -152,9 +152,9 @@ Ban quản lý nhập mã sinh viên hoặc một phần họ tên. Nếu trùng
 
 #### 4.1. Xếp giường & Nhận phòng (Check-in)
 1. BQL chọn sinh viên có đơn đã duyệt. Duyệt đơn chưa giữ giường.
-2. Chọn Tòa -> Phòng -> Giường đang ở trạng thái `AVAILABLE` (Trống).
+2. Chọn Tòa -> Phòng -> Giường **Trống** đúng khu.
 3. Hệ thống thực hiện trong **1 giao dịch (Transaction)**:
-   - Kiểm tra giường vẫn đang `AVAILABLE` và phòng chưa đầy sức chứa.
+   - Kiểm tra giường chưa có lần ở đang hiệu lực, phòng và giường không bảo trì.
    - Kiểm tra sinh viên chưa có bản ghi lưu trú đang hoạt động (`ACTIVE`).
    - Tạo bản ghi `Hợp đồng / Lưu trú` (`status = ACTIVE`, `check_in`).
    - Hiển thị giường có người từ bản ghi lưu trú đang hiệu lực.
@@ -169,12 +169,13 @@ Ban quản lý nhập mã sinh viên hoặc một phần họ tên. Nếu trùng
 Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ngày 01 đến 15, B203 từ ngày 16 đến 31 nếu Minh ở hết tháng. Hóa đơn tháng 3 có các dòng phí của cả hai phòng, ngày 16 chỉ tính một lần.
 
 #### 4.3. Trả phòng / Thanh lý (Check-out)
-1. BQL chọn sinh viên, chốt phí đến ngày bàn giao và xác nhận bàn giao trước khi thanh lý.
-2. Hệ thống **bắt buộc kiểm tra công nợ**: tổng số tiền chưa thanh toán của tất cả hóa đơn thuộc sinh viên đó.
+1. BQL chọn sinh viên, ghi chỉ số điện nước của phòng tại ngày bàn giao và chốt phí đến ngày đó.
+2. BQL kiểm tra tài sản trong phòng và giường cùng sinh viên rồi ghi thời điểm bàn giao (`handover_at`). Thiết bị hỏng thì lập phiếu bảo trì cho phòng. Hư hỏng do sinh viên gây ra thì thêm dòng bồi thường vào hóa đơn cuối, ghi rõ hư hỏng và số tiền. Ký quỹ (nếu trường có thu) xử lý tại văn phòng, chưa quản lý trong hệ thống.
+3. Hệ thống **bắt buộc kiểm tra công nợ**: tổng số tiền chưa thanh toán của tất cả hóa đơn thuộc sinh viên đó.
    - Nếu `công nợ > 0` -> **CHẶN thao tác trả phòng**, trả về lỗi `400` kèm danh sách hóa đơn còn nợ.
    - Nếu `công nợ == 0` -> Cho phép thanh lý:
      - Cập nhật bản ghi lưu trú -> `COMPLETED` (`check_out`).
-     - Mở lại giường -> `AVAILABLE`.
+     - Giường trở lại **Trống** vì không còn lần ở đang hiệu lực.
      - Lưu toàn bộ lịch sử lưu trú để tra cứu sau này.
 
 ---
@@ -185,7 +186,7 @@ Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ng
 2. Lần đầu nhập chỉ số gốc. Sau đó hệ thống lấy số cuối lần trước, quản lý chỉ nhập số mới. Chặn số giảm. Chốt khi hết tháng, đổi giá hoặc có người trả phòng giữa kỳ.
 3. Tự tính từng loại phí bằng chênh lệch chỉ số nhân đơn giá của khoảng ghi. Chia theo ngày ở của từng người trên tổng ngày ở của cả phòng. Làm tròn đến đồng, phân phần dư theo phần lẻ lớn nhất. Nếu không có người ở mà vẫn tiêu thụ, chuyển quản lý kiểm tra.
 4. Đầu tháng phát hành một hóa đơn cho mỗi sinh viên của tháng trước. Gộp các phòng đã ở, tách dòng tiền phòng, điện và nước. Trả phòng giữa tháng thì phát hành sớm cho người rời đi, giữ phần của người còn lại cho cuối kỳ. Không lập trùng.
-5. Sinh viên xem chi tiết và [trả đủ một lần qua SePay](SEPAY.md). Hóa đơn chỉ có hai trạng thái UNPAID và PAID. Chờ đối soát là trạng thái của giao dịch ngân hàng.
+5. Sinh viên xem chi tiết và [trả đủ một lần qua SePay](SEPAY.md), hoặc nộp đủ tiền mặt tại văn phòng. Khi nhận tiền mặt, quản lý ghi nhận khoản thu trên hóa đơn; hệ thống lưu người thu và thời điểm. Hóa đơn chỉ có hai trạng thái UNPAID và PAID. Chờ đối soát là trạng thái của giao dịch ngân hàng.
 
 ### Luồng 6: Xử lý sự cố phòng ở / Yêu cầu bảo trì
 
@@ -240,17 +241,14 @@ Trang tổng quan cá nhân gom đủ 4 khối thông tin:
 
 ### Luồng 8. Xuất báo cáo
 
-Chỉ ban quản lý được tra cứu nơi ở toàn KTX và xuất báo cáo. Quản lý chọn báo cáo, đặt bộ lọc, xem trước rồi tải tệp Excel (.xlsx).
+Chỉ ban quản lý được tra cứu nơi ở toàn KTX và xuất báo cáo. Quản lý chọn báo cáo, đặt bộ lọc, xem trước rồi tải tệp CSV. Số liệu tổng hợp về phòng, đơn chờ, sự cố và công nợ xem trên Dashboard (mục 7.2).
 
 | Báo cáo | Phạm vi và nội dung |
 |---|---|
-| Tình trạng phòng | Theo tòa, tầng và khu tại thời điểm xuất. Tổng hợp số người ở, giường trống có thể nhận và giường bảo trì. |
 | Sinh viên nội trú | Danh sách hiện tại theo tòa và phòng, gồm mã sinh viên, họ tên, khoa, giường và ngày nhận. |
-| Biến động lưu trú | Theo khoảng ngày. Ghi nhận lần đầu nhận phòng, chuyển chỗ và trả phòng. Một lần chuyển chỉ tính một sự kiện, ghi cả nơi đi và nơi đến. |
 | Thu phí và công nợ | Theo tháng hóa đơn. Tổng phải thu, đã thu và còn nợ tại thời điểm xuất. Mỗi hóa đơn tính một lần, kể cả khi sinh viên chuyển phòng. Khoản chờ đối soát chưa tính vào số đã thu. |
-| Bảo trì | Theo ngày tạo và tòa. Thống kê phiếu theo trạng thái hiện tại, giữ nguyên phòng phát sinh. |
 
-Tệp ghi thời điểm xuất, điều kiện lọc và toàn bộ kết quả trên mọi trang. Nếu không có dữ liệu, hiển thị thông báo và giữ bộ lọc. Báo cáo tổng hợp không kèm danh sách cá nhân. Khi xuất tên hoặc mã do người dùng nhập, lưu dưới dạng văn bản để bảng tính không thực thi công thức.
+Tệp ghi thời điểm xuất, điều kiện lọc và toàn bộ kết quả trên mọi trang. Nếu không có dữ liệu, hiển thị thông báo và giữ bộ lọc. Ô bắt đầu bằng `=`, `+`, `-` hoặc `@` được thêm dấu `'` phía trước để bảng tính không thực thi công thức.
 
 ---
 
@@ -262,8 +260,8 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 | :-: | :--- | :--- | :-: |
 | 1 | Trùng mã sinh viên (`student_code`) hoặc trùng `email` | Ràng buộc `UNIQUE` ở DB + kiểm tra ở Service trước khi tạo/sửa | `409` / `400` |
 | 2 | Trùng mã phòng trong cùng một tòa nhà | Ràng buộc `UNIQUE(building_id, room_code)` | `409` / `400` |
-| 3 | Xếp 2 sinh viên vào cùng 1 giường | Dùng Transaction + điều kiện giường phải `AVAILABLE` + unique active stay per bed | `409` / `400` |
-| 4 | Xếp sinh viên vào phòng đã đầy sức chứa hoặc giường đang `MAINTENANCE` | Kiểm tra `occupied_beds < capacity` và `bed.status === 'AVAILABLE'` | `400` |
+| 3 | Xếp 2 sinh viên vào cùng 1 giường | Unique index một lần ở `ACTIVE` mỗi giường (`active_bed`) + trigger chặn khoảng ở chồng nhau | `409` |
+| 4 | Xếp sinh viên vào giường đang có người, phòng/giường bảo trì hoặc sai khu | Trigger `valid_stay` kiểm tra đơn đã duyệt, cờ bảo trì và khu; số giường không vượt sức chứa nhờ trigger `bed_capacity` | `400` / `409` |
 | 5 | Nhập chỉ số điện/nước mới nhỏ hơn chỉ số cũ | Validate `new_index >= old_index` ở cả Frontend form và Backend | `400` |
 | 6 | Trả phòng khi sinh viên vẫn còn công nợ hóa đơn | Tính tổng `remaining_debt` của sinh viên; nếu `> 0` từ chối trả phòng | `400` |
 | 7 | BQL từ chối đơn đăng ký nhưng bỏ trống lý do | Validate bắt buộc `reject_reason` không rỗng khi `status === 'REJECTED'` | `400` |

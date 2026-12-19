@@ -15,7 +15,7 @@ import {
   Select,
 } from '../components/ui';
 import { localizeLabel } from '../i18n/localizeData';
-import type { NoticeItem } from '../types/student';
+import type { NoticeItem } from '../types/dorm';
 import './features.css';
 
 export interface NoticesViewProps {

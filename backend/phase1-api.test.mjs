@@ -1,10 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
-import { z } from 'zod';
-import { googleAuth } from './dist/googleAuth.js';
+import { createApp } from './dist/app.js';
 
 // 1. Initialize in-memory D1 with all migrations + staging seed
 const db = new DatabaseSync(':memory:');
@@ -31,67 +29,9 @@ const d1 = {
   batch: (list) => list.map((q) => q.run()),
 };
 
-// 2. Mount Express app matching backend/src/worker.ts routes
-const app = express();
-app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-app.use('/api/auth', express.json({ limit: '16kb' }));
+// 2. Mount the real API app on the in-memory D1
 const origin = 'https://staging.opossibim.test';
-googleAuth(app, d1, 'test-client-id', origin);
-
-app.get('/api/auth/me', (_req, res) => res.json({ success: true, data: res.locals.user }));
-
-app.get('/api/rooms', (_req, res) => {
-  if (res.locals.user.role !== 'ADMIN') return res.sendStatus(403);
-  const rows = db
-    .prepare(
-      `SELECT r.id, b.code AS buildingCode, b.name AS buildingName,
-        r.room_code AS roomCode, r.room_type AS roomType, r.floor,
-        r.capacity, r.monthly_price AS monthlyPrice,
-        (SELECT COUNT(*) FROM beds WHERE room_id = r.id) AS bedCount
-      FROM rooms r JOIN buildings b ON b.id = r.building_id
-      WHERE b.is_active = 1 ORDER BY b.code, r.room_code`,
-    )
-    .all();
-  res.json({ success: true, data: rows });
-});
-
-const roomSchema = z.object({
-  buildingCode: z.string().trim().min(1).max(32),
-  roomCode: z.string().trim().min(2).max(20),
-  floor: z.number().int().min(1).max(20).default(1),
-  roomType: z.enum(['STANDARD_4', 'AC_4', 'SERVICE_2']).default('STANDARD_4'),
-  capacity: z.number().int().min(1).max(12).default(4),
-  monthlyPrice: z.number().int().nonnegative().default(800000),
-});
-
-app.post('/api/rooms', express.json({ limit: '16kb' }), (req, res) => {
-  if (res.locals.user.role !== 'ADMIN') return res.sendStatus(403);
-  const parsed = roomSchema.safeParse(req.body);
-  if (!parsed.success) return res.sendStatus(400);
-  const r = parsed.data;
-  const building = db
-    .prepare('SELECT id FROM buildings WHERE code = ? AND is_active = 1')
-    .get(r.buildingCode);
-  if (!building) return res.sendStatus(404);
-
-  const id = crypto.randomUUID();
-  try {
-    db.prepare(
-      'INSERT INTO rooms(id,building_id,room_code,floor,room_type,capacity,monthly_price) VALUES(?,?,?,?,?,?,?)',
-    ).run(id, building.id, r.roomCode, r.floor, r.roomType, r.capacity, r.monthlyPrice);
-    for (let i = 0; i < r.capacity; i++) {
-      db.prepare('INSERT INTO beds(id,room_id,bed_code) VALUES(?,?,?)').run(
-        crypto.randomUUID(),
-        id,
-        `G-${String(i + 1).padStart(2, '0')}`,
-      );
-    }
-  } catch (error) {
-    if (String(error).includes('UNIQUE constraint failed')) return res.sendStatus(409);
-    throw error;
-  }
-  res.status(201).json({ success: true, data: { id, ...r } });
-});
+const app = createApp({ db: d1, googleClientId: 'test-client-id', appOrigin: origin });
 
 // 3. Setup signed JWT helper for Google Auth
 const { privateKey, publicKey } = await generateKeyPair('RS256');

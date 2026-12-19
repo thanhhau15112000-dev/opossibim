@@ -24,10 +24,10 @@ import {
   type BadgeTone,
 } from '../components/ui';
 import { ELECTRIC_UNIT_PRICE, WATER_UNIT_PRICE } from '../data/mockData';
-import type { DormInvoice, InvoiceStatus, Resident } from '../types/student';
+import type { DormInvoice, InvoiceStatus, Resident } from '../types/dorm';
 import './features.css';
 
-export interface TuitionViewProps {
+export interface BillingViewProps {
   invoices: DormInvoice[];
   residents: Resident[];
   onCreateInvoice: (invoice: Omit<DormInvoice, 'id'>) => void;
@@ -45,12 +45,12 @@ const invoiceToneMap: Record<InvoiceStatus, BadgeTone> = {
 const formatVnd = (amount: number) => `${amount.toLocaleString('vi-VN')}đ`;
 
 
-export function TuitionView({
+export function BillingView({
   invoices,
   residents,
   onCreateInvoice,
   onSendReminder,
-}: TuitionViewProps) {
+}: BillingViewProps) {
   const { t } = useTranslation();
   const [tbodyRef] = useAutoAnimate<HTMLTableSectionElement>({ duration: 220 });
 

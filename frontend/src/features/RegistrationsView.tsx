@@ -29,7 +29,7 @@ import type {
   DormRegistration,
   DormRoom,
   RegistrationStatus,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
 export interface RegistrationsViewProps {

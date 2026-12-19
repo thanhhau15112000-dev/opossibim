@@ -1,9 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
-import { googleAuth } from './dist/googleAuth.js';
+import { createApp } from './dist/app.js';
 
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const jwk = { ...await exportJWK(publicKey), kid:'local-test', alg:'RS256' };
@@ -18,11 +17,8 @@ const d1 = {
   },
   batch: list => list.map(q=>q.run()),
 };
-const app = express();
-app.use(express.json());
 const origin = 'https://test.invalid';
-googleAuth(app,d1,'client',origin);
-app.get('/api/auth/me',(_,res)=>res.json(res.locals.user));
+const app = createApp({db:d1,googleClientId:'client',appOrigin:origin});
 const server = app.listen(0,'127.0.0.1');
 await new Promise(resolve=>server.once('listening',resolve));
 const request = (path, cookie='', data, source=origin) => originalFetch(
@@ -53,7 +49,7 @@ try {
     const auth=await login(role,email);
     assert.equal(auth.status,204);
     const cookie=getCookie(auth);
-    assert.equal((await (await request('me',cookie)).json()).role,role);
+    assert.equal((await (await request('me',cookie)).json()).data.role,role);
     assert.equal((await login(role+'2',email)).status,403);
     db.prepare('UPDATE users SET is_active=0 WHERE email=?').run(email);
     assert.equal((await request('me',cookie)).status,403);

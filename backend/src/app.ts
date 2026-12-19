@@ -1,33 +1,38 @@
-import cors from 'cors';
+/// <reference types="@cloudflare/workers-types" />
 import express from 'express';
-import { env } from './config/env.js';
-import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
-import { requestLogger } from './middlewares/requestLogger.js';
-import { apiRouter } from './routes/index.js';
+import { createAuthController } from './controllers/auth.controller.js';
+import { createRoomController } from './controllers/room.controller.js';
+import { errorHandler, notFound } from './middlewares/errorHandler.js';
+import { requireSession, sameOrigin } from './middlewares/session.js';
+import { publicAuthRoutes, sessionAuthRoutes } from './routes/auth.routes.js';
+import { roomRoutes } from './routes/room.routes.js';
+import { createAuthService } from './services/auth.service.js';
+import { createRoomService } from './services/room.service.js';
 
-export function createApp() {
+export interface AppConfig {
+  db: D1Database;
+  googleClientId: string;
+  appOrigin: string;
+}
+
+/** Builds the API without Worker-only imports, so tests can run it on Node with a D1 stand-in. */
+export function createApp({ db, googleClientId, appOrigin }: AppConfig) {
+  const authService = createAuthService(db, googleClientId);
+  const auth = createAuthController(authService, appOrigin);
+  const rooms = createRoomController(createRoomService(db));
+
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || env.CORS_ORIGINS.includes(origin)) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error(`Origin ${origin} is not allowed by CORS`));
-      },
-      credentials: true,
-    })
-  );
+  app.use('/api', sameOrigin(appOrigin));
+  app.use('/api/auth', publicAuthRoutes(auth));
+  app.use('/api', requireSession(authService));
+  app.use('/api/auth', sessionAuthRoutes(auth));
+  app.use('/api/rooms', roomRoutes(rooms));
 
-  app.use(express.json({ limit: '1mb' }));
-  app.use(requestLogger);
-
-  app.use('/api', apiRouter);
-
-  app.use(notFoundHandler);
+  app.use(notFound);
   app.use(errorHandler);
-
   return app;
 }

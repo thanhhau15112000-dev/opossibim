@@ -42,7 +42,7 @@ import type {
   InvoiceStatus,
   Resident,
   StayStatus,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
 export interface StudentsViewProps {

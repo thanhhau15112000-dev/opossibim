@@ -25,10 +25,8 @@ jobs:
         with:
           node-version: 24
       - run: corepack pnpm install --frozen-lockfile
-      - run: corepack pnpm --filter backend db:generate
       - run: corepack pnpm -r build
-      - run: node google-auth.test.mjs
-        working-directory: backend
+      - run: corepack pnpm --filter backend test
       - name: Verify mock data is isolated to staging
         run: |
           corepack pnpm --filter frontend build:staging

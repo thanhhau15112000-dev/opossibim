@@ -6,7 +6,7 @@ import type {
   MaintenanceTicket,
   NoticeItem,
   Resident,
-} from '../types/student';
+} from '../types/dorm';
 
 export const ELECTRIC_UNIT_PRICE = 3500;
 export const WATER_UNIT_PRICE = 15000;
