@@ -4,42 +4,20 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "cd .. && npx --yes wrangler@4.162.0 dev --local --port 8787",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "node dist/index.js",
-    "db:validate": "prisma validate",
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:constraints": "prisma db execute --file prisma/sql/constraints.sql --schema prisma/schema.prisma",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "test": "tsc && node d1-constraints.test.mjs && node d1-0004.test.mjs && node google-auth.test.mjs && node phase1-api.test.mjs"
   },
   "dependencies": {
-    "@opossibim/shared": "workspace:*",
-    "@prisma/client": "^6.19.3",
-    "bcryptjs": "^3.0.3",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.10",
-    "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "jose": "^6.3.1",
-    "jsonwebtoken": "^9.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
-    "@types/bcryptjs": "^3.0.0",
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
-    "prisma": "^6.19.3",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }

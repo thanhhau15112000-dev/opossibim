@@ -1137,7 +1137,7 @@
   background: var(--color-wash-danger);
 }
 
-/* TuitionView: Crisp Fintech KPI Cards, Utility Deltas, VietQR & Live Preview */
+/* BillingView: Crisp Fintech KPI Cards, Utility Deltas, VietQR & Live Preview */
 .fintech-kpi {
   padding: 18px 20px;
   background: var(--color-bg-surface);

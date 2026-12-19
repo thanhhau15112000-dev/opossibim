@@ -28,7 +28,7 @@ import type {
   MaintenanceTicket,
   RegistrationStatus,
   Resident,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
 export interface StudentPortalViewProps {

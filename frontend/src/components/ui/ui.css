@@ -490,39 +490,6 @@
   gap: 8px;
 }
 
-/* AttendanceToggle */
-.ui-att-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ui-att-toggle__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-surface);
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  transition: all 0.15s ease;
-}
-
-.ui-att-toggle__btn--present {
-  background: var(--color-status-success-bg);
-  border-color: var(--color-status-success-text);
-  color: var(--color-status-success-text);
-}
-
-.ui-att-toggle__btn--absent {
-  background: var(--color-status-danger-bg);
-  border-color: var(--color-status-danger-text);
-  color: var(--color-status-danger-text);
-}
-
 /* Modal */
 .ui-modal-backdrop {
   position: fixed;

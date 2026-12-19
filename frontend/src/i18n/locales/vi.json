@@ -16,7 +16,9 @@
     "view": "Xem",
     "viewAll": "Xem tất cả",
     "options": "Tùy chọn",
-    "millionUnit": "triệu đ"
+    "millionUnit": "triệu đ",
+    "errRequired": "Vui lòng không để trống trường này.",
+    "errNonNegative": "Giá trị phải lớn hơn hoặc bằng 0."
   },
   "nav": {
     "ariaLabel": "Điều hướng Ký túc xá",
@@ -157,6 +159,8 @@
     "toastAssigned": "Đã xếp {{name}} vào {{room}}.",
     "toastBedTransferred": "Đã chuyển {{name}} sang {{room}}.",
     "toastBedCheckedOut": "Đã trả giường của {{name}} tại {{room}}.",
+    "errRoomCodeMin": "Mã phòng phải có ít nhất 2 ký tự.",
+    "errCapacityRange": "Sức chứa phải là số nguyên từ 1 đến 12 giường.",
     "addRoom": "Thêm phòng",
     "occupants": "SINH VIÊN ĐANG Ở",
     "noOccupants": "Chưa có sinh viên",

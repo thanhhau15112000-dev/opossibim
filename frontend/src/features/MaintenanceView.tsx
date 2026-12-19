@@ -29,10 +29,10 @@ import type {
   MaintenanceStatus,
   MaintenanceTicket,
   Resident,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
-export interface AttendanceViewProps {
+export interface MaintenanceViewProps {
   tickets: MaintenanceTicket[];
   rooms: DormRoom[];
   residents?: Resident[];
@@ -66,14 +66,14 @@ const TECHNICIANS = [
 
 const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất'];
 
-export function AttendanceView({
+export function MaintenanceView({
   tickets,
   rooms,
   residents = [],
   onCreateTicket,
   onAssignTicket,
   onCompleteTicket,
-}: AttendanceViewProps) {
+}: MaintenanceViewProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const lang = i18n.language === 'en' ? 'en' : 'vi';
@@ -114,6 +114,8 @@ export function AttendanceView({
   const [completeTarget, setCompleteTarget] = useState<MaintenanceTicket | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [repairCost, setRepairCost] = useState('0');
+  const [ticketErrors, setTicketErrors] = useState<Record<string, string>>({});
+  const [completeError, setCompleteError] = useState<string | null>(null);
 
   const scopedTickets = useMemo(() => {
     if (!isStudent) return tickets;
@@ -154,7 +156,21 @@ export function AttendanceView({
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!equipment.trim() || !description.trim()) return;
+    const errs: Record<string, string> = {};
+    if (!isStudent && !reportedBy.trim()) {
+      errs.reportedBy = t('common.errRequired');
+    }
+    if (!equipment.trim()) {
+      errs.equipment = t('common.errRequired');
+    }
+    if (!description.trim()) {
+      errs.description = t('common.errRequired');
+    }
+    if (Object.keys(errs).length > 0) {
+      setTicketErrors(errs);
+      return;
+    }
+    setTicketErrors({});
     const effectiveRoom = isStudent ? studentRoomCode : roomCode.trim();
     const effectiveReporter = isStudent
       ? (user?.fullName ?? 'Sinh viên')
@@ -195,7 +211,12 @@ export function AttendanceView({
 
   const handleCompleteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!completeTarget || !resolutionNote.trim()) return;
+    if (!completeTarget) return;
+    if (!resolutionNote.trim()) {
+      setCompleteError(t('common.errRequired'));
+      return;
+    }
+    setCompleteError(null);
     const costNum = Math.max(0, Number(repairCost) || 0);
     onCompleteTicket(completeTarget.id, resolutionNote.trim(), costNum);
     toast.success(
@@ -494,16 +515,22 @@ export function AttendanceView({
         <form
           id="complete-ticket-form"
           className="form-grid"
+          noValidate
           onSubmit={handleCompleteSubmit}
         >
-          <Input
-            id="complete-result"
-            label={t('maintenance.fieldResolution')}
-            placeholder={t('maintenance.fieldResolutionPlaceholder')}
-            value={resolutionNote}
-            onChange={(e) => setResolutionNote(e.target.value)}
-            required
-          />
+          <div className="stack-col">
+            <Input
+              id="complete-result"
+              label={t('maintenance.fieldResolution')}
+              placeholder={t('maintenance.fieldResolutionPlaceholder')}
+              value={resolutionNote}
+              onChange={(e) => {
+                setResolutionNote(e.target.value);
+                if (completeError) setCompleteError(null);
+              }}
+            />
+            {completeError && <span className="field-error">{completeError}</span>}
+          </div>
           <Input
             id="complete-cost"
             type="number"
@@ -532,7 +559,7 @@ export function AttendanceView({
           </>
         }
       >
-        <form id="create-ticket-form" className="form-grid" onSubmit={handleCreateSubmit}>
+        <form id="create-ticket-form" className="form-grid" noValidate onSubmit={handleCreateSubmit}>
           <div className="settings-grid-2">
             {isStudent ? (
               <Input
@@ -562,14 +589,23 @@ export function AttendanceView({
             />
           </div>
           <div className="settings-grid-2">
-            <Input
-              id="tk-reporter"
-              label={t('maintenance.fieldReporter')}
-              value={isStudent ? (user?.fullName ?? '') : reportedBy}
-              onChange={(e) => setReportedBy(e.target.value)}
-              disabled={isStudent}
-              required
-            />
+            <div className="stack-col">
+              <Input
+                id="tk-reporter"
+                label={t('maintenance.fieldReporter')}
+                value={isStudent ? (user?.fullName ?? '') : reportedBy}
+                onChange={(e) => {
+                  setReportedBy(e.target.value);
+                  if (ticketErrors.reportedBy) {
+                    setTicketErrors((prev) => ({ ...prev, reportedBy: '' }));
+                  }
+                }}
+                disabled={isStudent}
+              />
+              {ticketErrors.reportedBy && (
+                <span className="field-error">{ticketErrors.reportedBy}</span>
+              )}
+            </div>
             <Select
               id="tk-priority"
               label={t('maintenance.fieldPriority')}
@@ -582,21 +618,39 @@ export function AttendanceView({
               ]}
             />
           </div>
-          <Input
-            id="tk-equipment"
-            label={t('maintenance.fieldEquipment')}
-            placeholder={t('maintenance.fieldEquipmentPlaceholder')}
-            value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
-            required
-          />
-          <Input
-            id="tk-desc"
-            label={t('maintenance.fieldDescription')}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            required
-          />
+          <div className="stack-col">
+            <Input
+              id="tk-equipment"
+              label={t('maintenance.fieldEquipment')}
+              placeholder={t('maintenance.fieldEquipmentPlaceholder')}
+              value={equipment}
+              onChange={(e) => {
+                setEquipment(e.target.value);
+                if (ticketErrors.equipment) {
+                  setTicketErrors((prev) => ({ ...prev, equipment: '' }));
+                }
+              }}
+            />
+            {ticketErrors.equipment && (
+              <span className="field-error">{ticketErrors.equipment}</span>
+            )}
+          </div>
+          <div className="stack-col">
+            <Input
+              id="tk-desc"
+              label={t('maintenance.fieldDescription')}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (ticketErrors.description) {
+                  setTicketErrors((prev) => ({ ...prev, description: '' }));
+                }
+              }}
+            />
+            {ticketErrors.description && (
+              <span className="field-error">{ticketErrors.description}</span>
+            )}
+          </div>
         </form>
       </Modal>
     </>

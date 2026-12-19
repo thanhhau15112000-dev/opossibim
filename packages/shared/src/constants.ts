@@ -1,9 +1,3 @@
-export const DEFAULT_PORTS = {
-  API: 3001,
-  CLIENT: 5173,
-  ADMIN: 5174,
-} as const;
-
 export const USER_ROLES = {
   ADMIN: 'ADMIN',
   TECHNICIAN: 'TECHNICIAN',
@@ -30,7 +24,6 @@ export const STAY_STATUSES = {
 
 export const INVOICE_STATUSES = {
   UNPAID: 'UNPAID',
-  PARTIAL: 'PARTIAL',
   PAID: 'PAID',
 } as const;
 
@@ -44,11 +37,7 @@ export const MAINTENANCE_STATUSES = {
 export const API_ENDPOINTS = {
   HEALTH: '/api/health',
   AUTH: {
-    LOGIN: '/api/auth/login',
-    REGISTER: '/api/auth/register',
     ME: '/api/auth/me',
-    PROFILE: '/api/auth/profile',
-    CHANGE_PASSWORD: '/api/auth/change-password',
   },
   STUDENTS: '/api/students',
   BUILDINGS: '/api/buildings',

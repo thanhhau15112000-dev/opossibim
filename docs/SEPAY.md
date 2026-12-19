@@ -27,6 +27,6 @@ Minh cần trả 580.000đ. Nếu SePay báo cùng giao dịch hai lần, hệ t
 | Lỗi sau khi thêm giao dịch nhưng trước khi ghi thu | Không còn bản ghi dở dang. Lần gửi lại vẫn xử lý được. |
 | Ngân hàng đã trừ tiền nhưng mất webhook | Quản lý tra giao dịch trên SePay và yêu cầu gửi lại. Không yêu cầu sinh viên trả lần hai. |
 
-Chỉ ghép thủ công khoản thực nhận chưa dùng, đúng số tiền sau khi xác minh hóa đơn. Khoản dư cần xử lý riêng, chưa tự động hoàn tiền.
+Chỉ ghép thủ công khoản thực nhận chưa dùng, đúng số tiền sau khi xác minh hóa đơn. Khoản dư cần xử lý riêng, chưa tự động hoàn tiền. Tiền mặt nộp tại văn phòng ghi vào cùng bảng khoản thu với `method = CASH`, nên một hóa đơn đã thu tiền mặt không thể ghép thêm giao dịch chuyển khoản.
 
 [QR](https://developer.sepay.vn/en/sepay-webhooks/tao-qr-va-form-thanh-toan) · [Xác thực](https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc) · [Chống trùng và gửi lại](https://developer.sepay.vn/vi/sepay-webhooks/tich-hop-webhook)

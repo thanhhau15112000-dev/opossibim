@@ -1,169 +1,73 @@
-import bcrypt from 'bcryptjs';
-import type {
-  AuthUser,
-  ChangePasswordRequest,
-  LoginRequest,
-  LoginResponse,
-  RegisterRequest,
-  UpdateProfileRequest,
-  UserRole,
-} from '@opossibim/shared';
-import { userModel } from '../models/user.model.js';
-import { AppError } from '../utils/appError.js';
-import { signAccessToken } from '../utils/jwt.js';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { z } from 'zod';
+import type { GoogleIdentity, SessionUser } from '../models/user.model.js';
 
-type UserRecord = NonNullable<Awaited<ReturnType<typeof userModel.findById>>>;
+const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+const sessionSeconds = 28800;
 
-function toAuthUser(record: UserRecord): AuthUser {
+export const randomToken = () => crypto.randomUUID() + crypto.randomUUID();
+
+async function digest(value: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function createAuthService(db: D1Database, clientId: string) {
   return {
-    id: record.id,
-    email: record.email,
-    fullName: record.fullName,
-    role: record.role as UserRole,
-    ...(record.phone ? { phone: record.phone } : {}),
-    ...(record.studentProfile?.studentCode
-      ? { studentCode: record.studentProfile.studentCode }
-      : {}),
+    clientId,
+
+    /** Returns verified Google claims, or null when the credential must be rejected. */
+    async verifyGoogleCredential(credential: string, nonce: string): Promise<GoogleIdentity | null> {
+      const claims = await jwtVerify(credential, keys, {
+        issuer: ['https://accounts.google.com', 'accounts.google.com'],
+        audience: clientId, algorithms: ['RS256'], requiredClaims: ['sub', 'email', 'exp', 'iat'],
+        maxTokenAge: '10m',
+      }).then(r => r.payload).catch(() => null);
+      if (!claims?.sub || claims.nonce !== nonce || claims.email_verified !== true ||
+          typeof claims.email !== 'string' || !z.email().safeParse(claims.email).success) return null;
+      const email = claims.email.toLowerCase();
+      return {
+        sub: claims.sub,
+        email,
+        name: typeof claims.name === 'string' ? claims.name : email,
+        avatar: typeof claims.picture === 'string' ? claims.picture : null,
+        // Only Google-managed addresses can claim a pre-provisioned identity by email.
+        trusted: email.endsWith('@gmail.com') || (typeof claims.hd === 'string' && !!claims.hd),
+      };
+    },
+
+    /** Creates a session and returns its token, or null when the account is locked or taken. */
+    async signIn(google: GoogleIdentity, previousToken?: string) {
+      const token = randomToken();
+      const now = Math.floor(Date.now() / 1000);
+      const [, , , inserted] = await db.batch([
+        db.prepare('DELETE FROM sessions WHERE expires_at <= ? OR id=?')
+          .bind(now, previousToken ? await digest(previousToken) : ''),
+        db.prepare(`INSERT INTO users(id,email,full_name,google_sub)
+          SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE google_sub=?)
+          ON CONFLICT(email) DO UPDATE SET google_sub=excluded.google_sub
+          WHERE users.google_sub IS NULL AND users.is_active=1 AND ?=1`)
+          .bind(crypto.randomUUID(), google.email, google.name, google.sub, google.sub, google.trusted ? 1 : 0),
+        db.prepare("UPDATE users SET avatar_url=?, last_login_at=datetime('now') WHERE google_sub=? AND is_active=1")
+          .bind(google.avatar, google.sub),
+        db.prepare('INSERT INTO sessions SELECT ?,id,?,? FROM users WHERE google_sub=? AND is_active=1')
+          .bind(await digest(token), now, now + sessionSeconds, google.sub),
+      ]);
+      return inserted.meta.changes ? token : null;
+    },
+
+    async signOut(token: string) {
+      await db.prepare('DELETE FROM sessions WHERE id=?').bind(await digest(token)).run();
+    },
+
+    async findSessionUser(token: string) {
+      return db.prepare(`SELECT u.id,u.email,u.full_name AS fullName,u.phone,u.role,
+        u.is_active AS active, s.student_code AS studentCode FROM sessions se
+        JOIN users u ON se.user_id=u.id LEFT JOIN students s ON s.user_id=u.id
+        WHERE se.id=? AND se.expires_at>unixepoch()`).bind(await digest(token)).first<SessionUser>();
+    },
   };
 }
 
-export const authService = {
-  async register(input: RegisterRequest): Promise<LoginResponse> {
-    const normalizedEmail = input.email.toLowerCase().trim();
-    const normalizedCode = input.studentCode.trim().toUpperCase();
-
-    const [existingEmail, existingStudent] = await Promise.all([
-      userModel.findByEmail(normalizedEmail),
-      userModel.findStudentByCode(normalizedCode),
-    ]);
-
-    if (existingEmail) {
-      throw AppError.conflict('Email này đã được sử dụng', {
-        email: ['Email đã tồn tại trong hệ thống'],
-      });
-    }
-
-    if (existingStudent) {
-      throw AppError.conflict('Mã sinh viên này đã tồn tại', {
-        studentCode: ['Mã sinh viên đã được đăng ký'],
-      });
-    }
-
-    const passwordHash = await bcrypt.hash(input.password, 10);
-
-    const createdUser = await userModel.createStudentAccount({
-      email: normalizedEmail,
-      passwordHash,
-      fullName: input.fullName,
-      phone: input.phone,
-      studentCode: normalizedCode,
-      faculty: input.faculty,
-      className: input.className,
-    });
-
-    const accessToken = signAccessToken({
-      userId: createdUser.id,
-      role: createdUser.role as UserRole,
-      studentId: createdUser.studentProfile?.id,
-    });
-
-    return {
-      accessToken,
-      user: toAuthUser(createdUser),
-    };
-  },
-
-  async login(input: LoginRequest): Promise<LoginResponse> {
-    const user = await userModel.findByEmail(input.email);
-    if (!user) {
-      throw AppError.unauthorized('Email hoặc mật khẩu không chính xác');
-    }
-
-    if (!user.isActive) {
-      throw AppError.forbidden('Tài khoản của bạn đã bị khóa, vui lòng liên hệ BQL KTX');
-    }
-
-    const isPasswordValid = await bcrypt.compare(input.password, user.passwordHash);
-    if (!isPasswordValid) {
-      throw AppError.unauthorized('Email hoặc mật khẩu không chính xác');
-    }
-
-    const accessToken = signAccessToken({
-      userId: user.id,
-      role: user.role as UserRole,
-      studentId: user.studentProfile?.id,
-    });
-
-    return {
-      accessToken,
-      user: toAuthUser(user),
-    };
-  },
-
-  async getMe(userId: string): Promise<AuthUser> {
-    const user = await userModel.findById(userId);
-    if (!user) {
-      throw AppError.unauthorized('Tài khoản không tồn tại');
-    }
-    if (!user.isActive) {
-      throw AppError.forbidden('Tài khoản của bạn đã bị khóa');
-    }
-    return toAuthUser(user);
-  },
-
-  async updateProfile(userId: string, input: UpdateProfileRequest): Promise<AuthUser> {
-    const currentUser = await userModel.findById(userId);
-    if (!currentUser) {
-      throw AppError.notFound('Không tìm thấy tài khoản');
-    }
-
-    const updateData: { fullName?: string; email?: string; phone?: string | null } = {};
-
-    if (input.fullName !== undefined) {
-      updateData.fullName = input.fullName.trim();
-    }
-
-    if (input.phone !== undefined) {
-      updateData.phone = input.phone.trim() || null;
-    }
-
-    if (input.email !== undefined) {
-      const normalizedEmail = input.email.toLowerCase().trim();
-      if (normalizedEmail !== currentUser.email) {
-        const existing = await userModel.findByEmail(normalizedEmail);
-        if (existing) {
-          throw AppError.conflict('Email mới đã được sử dụng bởi tài khoản khác', {
-            email: ['Email đã tồn tại'],
-          });
-        }
-        updateData.email = normalizedEmail;
-      }
-    }
-
-    const updated = await userModel.updateProfile(userId, updateData);
-    return toAuthUser(updated);
-  },
-
-  async changePassword(userId: string, input: ChangePasswordRequest): Promise<void> {
-    const user = await userModel.findById(userId);
-    if (!user) {
-      throw AppError.notFound('Không tìm thấy tài khoản');
-    }
-
-    const isCurrentValid = await bcrypt.compare(input.currentPassword, user.passwordHash);
-    if (!isCurrentValid) {
-      throw AppError.badRequest('Mật khẩu hiện tại không chính xác', {
-        currentPassword: ['Mật khẩu hiện tại không đúng'],
-      });
-    }
-
-    if (input.currentPassword === input.newPassword) {
-      throw AppError.badRequest('Mật khẩu mới phải khác mật khẩu hiện tại', {
-        newPassword: ['Mật khẩu mới không được trùng mật khẩu cũ'],
-      });
-    }
-
-    const newHash = await bcrypt.hash(input.newPassword, 10);
-    await userModel.updatePassword(userId, newHash);
-  },
-};
+export type AuthService = ReturnType<typeof createAuthService>;
+export const sessionMaxAgeMs = sessionSeconds * 1000;

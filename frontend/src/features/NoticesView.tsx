@@ -15,7 +15,7 @@ import {
   Select,
 } from '../components/ui';
 import { localizeLabel } from '../i18n/localizeData';
-import type { NoticeItem } from '../types/student';
+import type { NoticeItem } from '../types/dorm';
 import './features.css';
 
 export interface NoticesViewProps {
@@ -47,6 +47,7 @@ export function NoticesView({
   const [body, setBody] = useState('');
   const [categoryTag, setCategoryTag] = useState('Nội quy KTX');
   const [audience, setAudience] = useState('Tất cả sinh viên');
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const unreadCount = notices.filter((n) => !n.read).length;
 
@@ -60,7 +61,14 @@ export function NoticesView({
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !body.trim()) return;
+    const errs: Record<string, string> = {};
+    if (!title.trim()) errs.title = t('common.errRequired');
+    if (!body.trim()) errs.body = t('common.errRequired');
+    if (Object.keys(errs).length > 0) {
+      setFormErrors(errs);
+      return;
+    }
+    setFormErrors({});
     const tags = [categoryTag, audience];
     onAddNotice(title.trim(), body.trim(), tags);
     toast.success(
@@ -199,7 +207,7 @@ export function NoticesView({
           </>
         }
       >
-        <form id="add-notice-form" className="form-grid" onSubmit={handleAdd}>
+        <form id="add-notice-form" className="form-grid" noValidate onSubmit={handleAdd}>
           <div className="settings-grid-2">
             <Select
               id="notice-cat"
@@ -223,20 +231,30 @@ export function NoticesView({
               ]}
             />
           </div>
-          <Input
-            id="notice-title"
-            label={t('notices.fieldTitle')}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          <Input
-            id="notice-body"
-            label={t('notices.fieldBody')}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            required
-          />
+          <div className="stack-col">
+            <Input
+              id="notice-title"
+              label={t('notices.fieldTitle')}
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: '' }));
+              }}
+            />
+            {formErrors.title && <span className="field-error">{formErrors.title}</span>}
+          </div>
+          <div className="stack-col">
+            <Input
+              id="notice-body"
+              label={t('notices.fieldBody')}
+              value={body}
+              onChange={(e) => {
+                setBody(e.target.value);
+                if (formErrors.body) setFormErrors((prev) => ({ ...prev, body: '' }));
+              }}
+            />
+            {formErrors.body && <span className="field-error">{formErrors.body}</span>}
+          </div>
         </form>
       </Modal>
     </>

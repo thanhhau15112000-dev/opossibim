@@ -29,7 +29,7 @@ import type {
   DormRegistration,
   DormRoom,
   RegistrationStatus,
-} from '../types/student';
+} from '../types/dorm';
 import './features.css';
 
 export interface RegistrationsViewProps {
@@ -107,6 +107,7 @@ export function RegistrationsView({
   // Smart Reject Modal state
   const [rejectTarget, setRejectTarget] = useState<DormRegistration | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   const quickRejectReasons = useMemo(
     () => [
@@ -198,7 +199,12 @@ export function RegistrationsView({
 
   const handleConfirmReject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rejectTarget || !rejectReason.trim()) return;
+    if (!rejectTarget) return;
+    if (!rejectReason.trim()) {
+      setRejectError(t('common.errRequired'));
+      return;
+    }
+    setRejectError(null);
     const regSnapshot = rejectTarget;
     const cleanReason = rejectReason.trim();
 
@@ -507,7 +513,7 @@ export function RegistrationsView({
           </>
         }
       >
-        <form id="reject-reg-form" className="form-grid" onSubmit={handleConfirmReject}>
+        <form id="reject-reg-form" className="form-grid" noValidate onSubmit={handleConfirmReject}>
           <div className="stack-col" style={{ gap: 8 }}>
             <span className="ui-field__label">{t('registrations.quickReasonTitle')}</span>
             <div className="quick-reason-chips">
@@ -516,7 +522,10 @@ export function RegistrationsView({
                   key={reason}
                   type="button"
                   className={`quick-reason-chip ${rejectReason === reason ? 'quick-reason-chip--active' : ''}`}
-                  onClick={() => setRejectReason(reason)}
+                  onClick={() => {
+                    setRejectReason(reason);
+                    setRejectError(null);
+                  }}
                 >
                   {reason}
                 </button>
@@ -524,14 +533,19 @@ export function RegistrationsView({
             </div>
           </div>
 
-          <Input
-            id="reject-reason"
-            label={t('registrations.rejectReasonLabel')}
-            placeholder={t('registrations.rejectReasonPlaceholder')}
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            required
-          />
+          <div className="stack-col">
+            <Input
+              id="reject-reason"
+              label={t('registrations.rejectReasonLabel')}
+              placeholder={t('registrations.rejectReasonPlaceholder')}
+              value={rejectReason}
+              onChange={(e) => {
+                setRejectReason(e.target.value);
+                if (rejectError) setRejectError(null);
+              }}
+            />
+            {rejectError && <span className="field-error">{rejectError}</span>}
+          </div>
         </form>
       </Modal>
 

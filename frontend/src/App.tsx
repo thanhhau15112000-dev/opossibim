@@ -40,8 +40,8 @@ import {
   initialResidents,
 
 } from './data/mockData';
-import { AttendanceView } from './features/AttendanceView';
-import { ClassesView } from './features/ClassesView';
+import { MaintenanceView } from './features/MaintenanceView';
+import { RoomsView } from './features/RoomsView';
 import { DashboardView } from './features/DashboardView';
 import { LoginPage } from './features/LoginPage';
 import { NoticesView } from './features/NoticesView';
@@ -49,7 +49,7 @@ import { RegistrationsView } from './features/RegistrationsView';
 import { SettingsView } from './features/SettingsView';
 import { StudentPortalView } from './features/StudentPortalView';
 import { StudentsView } from './features/StudentsView';
-import { TuitionView } from './features/TuitionView';
+import { BillingView } from './features/BillingView';
 import { useTheme } from './hooks/useTheme';
 import { apiClient } from './lib/api';
 import type {
@@ -60,7 +60,7 @@ import type {
   NavSection,
   NoticeItem,
   Resident,
-} from './types/student';
+} from './types/dorm';
 
 interface BackendRoomDto {
   id: string;
@@ -774,7 +774,7 @@ function AuthenticatedWorkspace() {
           path="/admin/rooms"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
-              <ClassesView
+              <RoomsView
                 rooms={rooms}
                 residents={residents}
                 registrations={registrations}
@@ -824,7 +824,7 @@ function AuthenticatedWorkspace() {
           path="/admin/billing"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
-              <TuitionView
+              <BillingView
                 invoices={invoices}
                 residents={residents}
                 onCreateInvoice={handleCreateInvoice}
@@ -837,7 +837,7 @@ function AuthenticatedWorkspace() {
           path="/admin/maintenance"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
-              <AttendanceView
+              <MaintenanceView
                 tickets={tickets}
                 rooms={rooms}
                 onCreateTicket={handleCreateTicket}
@@ -874,7 +874,7 @@ function AuthenticatedWorkspace() {
           path="/technician/maintenance"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.TECHNICIAN]}>
-              <AttendanceView
+              <MaintenanceView
                 tickets={tickets}
                 rooms={rooms}
                 onCreateTicket={handleCreateTicket}
@@ -925,7 +925,7 @@ function AuthenticatedWorkspace() {
           path="/student/maintenance"
           element={
             <ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]}>
-              <AttendanceView
+              <MaintenanceView
                 tickets={tickets}
                 rooms={rooms}
                 residents={residents}

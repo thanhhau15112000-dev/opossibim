@@ -1,6 +1,6 @@
 # ERD · 16 bảng quản lý nội trú
 
-Thiết kế đích. [Prisma hiện tại](../backend/prisma/schema.prisma) còn 10 bảng. Sơ đồ ghi các trường nghiệp vụ chính, khóa chính (PK), khóa ngoại (FK) và giá trị duy nhất (UK).
+Schema chạy thật nằm trong [migration D1](../backend/d1). Sơ đồ ghi các trường nghiệp vụ chính, khóa chính (PK), khóa ngoại (FK) và giá trị duy nhất (UK).
 
 ```mermaid
 erDiagram
@@ -24,7 +24,8 @@ erDiagram
     utility_readings o|--o{ invoice_items : reading_id
     users o|--o{ bank_transactions : reviewed_by_id
     invoices ||--o| payments : invoice_id
-    bank_transactions ||--o| payments : transaction_id
+    bank_transactions |o--o| payments : transaction_id
+    users o|--o{ payments : recorded_by_id
     rooms ||--o{ maintenance_requests : room_id
     users ||--o{ maintenance_requests : reporter_id
     users o|--o{ maintenance_requests : assigned_technician_id
@@ -51,6 +52,8 @@ erDiagram
         string student_code UK
         string gender
         string faculty
+        string emergency_name "nullable"
+        string emergency_phone "nullable"
     }
     buildings {
         uuid id PK
@@ -132,12 +135,13 @@ erDiagram
         uuid invoice_id FK
         uuid stay_id FK
         uuid reading_id FK "nullable"
-        string kind
+        string kind "ROOM, ELECTRICITY, WATER, DAMAGE"
         date period_start
         date period_end
-        int resident_days
+        int resident_days "nullable, trống với DAMAGE"
         int total_resident_days "nullable"
         decimal amount
+        string note "bắt buộc với DAMAGE"
     }
     bank_transactions {
         uuid id PK
@@ -154,7 +158,9 @@ erDiagram
     payments {
         uuid id PK
         uuid invoice_id FK, UK
-        uuid transaction_id FK, UK
+        string method "BANK hoặc CASH"
+        uuid transaction_id FK, UK "nullable, bắt buộc với BANK"
+        uuid recorded_by_id FK "nullable, bắt buộc với CASH"
         datetime confirmed_at
     }
     maintenance_requests {
@@ -189,8 +195,8 @@ erDiagram
 - **Chỗ ở.** Mã phòng duy nhất trong tòa, mã giường duy nhất trong phòng. Số giường không vượt sức chứa. Giường đã có lịch sử không đổi phòng. Phòng hoặc giường bảo trì không nhận người mới.
 - **Lưu trú.** Đơn đã duyệt thuộc đúng sinh viên. Một đơn có thể có nhiều lần ở. Các khoảng ở của cùng sinh viên hoặc cùng giường không chồng nhau. Chuyển giường trong một giao dịch, giữ giá tại ngày nhận từng giường. Suy ra giường có người và phòng đầy từ các lần ở đang hiệu lực.
 - **Điện nước.** Một bảng giá chung cho mỗi ngày hiệu lực, giữ nguyên bản đã dùng. Các khoảng ghi của một phòng nối tiếp, không chồng nhau. Chốt khi hết tháng, đổi giá hoặc trả phòng. Chỉ số đầu bằng số cuối trước đó, số mới không giảm.
-- **Hóa đơn.** Duy nhất theo sinh viên và tháng. Mỗi dòng thuộc lần ở của đúng sinh viên. Dòng tiền phòng không gắn chỉ số. Dòng điện hoặc nước phải gắn đúng lần ghi của phòng. Không lặp cùng khoản, lần ở và khoảng tính. Tổng hóa đơn bằng tổng các dòng, lưu tiền theo đồng.
-- **Thu tiền.** Mỗi mã SePay lưu một lần. Hai khóa ngoại duy nhất của payments bảo đảm một giao dịch chỉ trả cho một hóa đơn và ngược lại. Số tiền lấy từ giao dịch phải bằng toàn bộ hóa đơn. Ghi khoản thu và chuyển UNPAID sang PAID cùng lúc.
+- **Hóa đơn.** Duy nhất theo sinh viên và tháng. Mỗi dòng thuộc lần ở của đúng sinh viên. Dòng tiền phòng không gắn chỉ số. Dòng điện hoặc nước phải gắn đúng lần ghi của phòng. Không lặp cùng khoản, lần ở và khoảng tính. Dòng bồi thường (`DAMAGE`) ghi vào hóa đơn cuối, mang ngày bàn giao và mô tả hư hỏng. Một ngày bàn giao có thể có nhiều dòng bồi thường. Tổng hóa đơn bằng tổng các dòng, lưu tiền theo đồng.
+- **Thu tiền.** Mỗi hóa đơn có tối đa một khoản thu và luôn thu đủ. Khoản thu chuyển khoản (`BANK`) gắn đúng một giao dịch SePay chưa dùng, số tiền bằng toàn bộ hóa đơn. Khoản thu tiền mặt (`CASH`) không gắn giao dịch, phải ghi người thu. Ghi khoản thu và chuyển UNPAID sang PAID cùng lúc.
 - **Sự cố.** Giữ phòng và người báo ban đầu khi sinh viên chuyển đi. Phiếu mới chưa cần người phụ trách. Khi hoàn thành phải có kết quả và thời điểm. Thông báo thuộc người nhận, tra nguồn theo loại và mã tham chiếu.
 
 [Quy trình](LUONG_NGHIEP_VU.md) · [Đối soát SePay](SEPAY.md)
