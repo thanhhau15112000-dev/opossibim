@@ -402,6 +402,7 @@
       "building": "Building",
       "roomType": "Room type",
       "submit": "Submit",
+      "noOpenSemester": "You already have an application for every semester open for registration.",
       "noBuildings": "No building currently takes students in your zone.",
       "toastProfileSaved": "Profile saved",
       "toastSubmitted": "Application submitted"

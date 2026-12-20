@@ -96,7 +96,7 @@ export function StudentPortalView() {
         )}
       </Card>
 
-      {applying && <ApplyModal onClose={() => setApplying(false)} onSubmitted={() => { setApplying(false); registrations.reload(); }} />}
+      {applying && <ApplyModal takenSemesters={mine.filter((r) => r.status !== 'REJECTED').map((r) => r.semester)} onClose={() => setApplying(false)} onSubmitted={() => { setApplying(false); registrations.reload(); }} />}
     </>
   );
 }
@@ -148,12 +148,14 @@ function ProfileForm({ profile, onCancel, onSaved }: { profile: StudentProfile |
   );
 }
 
-function ApplyModal({ onClose, onSubmitted }: { onClose: () => void; onSubmitted: () => void }) {
+/** A student holds at most one non-rejected application per semester, so semesters already taken are not offered. */
+function ApplyModal({ takenSemesters, onClose, onSubmitted }: { takenSemesters: string[]; onClose: () => void; onSubmitted: () => void }) {
   const { t } = useTranslation();
   const { data: options, loading } = useApiData<RegistrationOptions>('/api/registrations/options');
   const [choice, setChoice] = useState({ semester: '', buildingId: '', desiredRoomType: '' });
   const [busy, setBusy] = useState(false);
-  const semester = choice.semester || options?.semesters[0] || '';
+  const semesters = options?.semesters.filter((s) => !takenSemesters.includes(s)) ?? [];
+  const semester = semesters.includes(choice.semester) ? choice.semester : semesters[0] ?? '';
   const building = options?.buildings.find((b) => b.id === choice.buildingId) ?? options?.buildings[0];
   const roomType = building?.roomTypes.includes(choice.desiredRoomType) ? choice.desiredRoomType : building?.roomTypes[0] ?? '';
 
@@ -173,15 +175,17 @@ function ApplyModal({ onClose, onSubmitted }: { onClose: () => void; onSubmitted
 
   return (
     <Modal open title={t('dorm.portal.applyTitle')} onClose={onClose}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !building || !roomType} onClick={() => void submit()}>{t('dorm.portal.submit')}</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !semester || !building || !roomType} onClick={() => void submit()}>{t('dorm.portal.submit')}</Button></>}>
       {loading || !options ? (
         <LoadingSkeleton rows={2} />
+      ) : semesters.length === 0 ? (
+        <p className="cell-sub">{t('dorm.portal.noOpenSemester')}</p>
       ) : options.buildings.length === 0 ? (
         <p className="cell-sub">{t('dorm.portal.noBuildings')}</p>
       ) : (
         <div className="form-grid">
           <Select id="a-semester" label={t('dorm.portal.semester')} value={semester} onChange={(e) => setChoice((c) => ({ ...c, semester: e.target.value }))}
-            options={options.semesters.map((s) => ({ value: s, label: s }))} />
+            options={semesters.map((s) => ({ value: s, label: s }))} />
           <Select id="a-building" label={t('dorm.portal.building')} value={building?.id ?? ''} onChange={(e) => setChoice((c) => ({ ...c, buildingId: e.target.value }))}
             options={options.buildings.map((b) => ({ value: b.id, label: b.name }))} />
           <Select id="a-type" label={t('dorm.portal.roomType')} value={roomType} onChange={(e) => setChoice((c) => ({ ...c, desiredRoomType: e.target.value }))}

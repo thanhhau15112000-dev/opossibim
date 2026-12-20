@@ -397,6 +397,7 @@
       "building": "Tòa",
       "roomType": "Loại phòng",
       "submit": "Nộp đơn",
+      "noOpenSemester": "Đã có đơn cho tất cả các kỳ đang mở đăng ký.",
       "noBuildings": "Hiện chưa có tòa nào nhận sinh viên thuộc khu này.",
       "toastProfileSaved": "Đã lưu hồ sơ",
       "toastSubmitted": "Đã nộp đơn đăng ký"
