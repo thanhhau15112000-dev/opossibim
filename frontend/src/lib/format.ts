@@ -3,10 +3,11 @@ const vnDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }
 /** Today in Vietnam as YYYY-MM-DD, the date format the API takes. */
 export const todayVn = () => vnDate.format(new Date());
 
-/** Shows a YYYY-MM-DD date or an ISO timestamp as dd/mm/yyyy. */
+/** Shows a calendar date (YYYY-MM-DD) or a UTC timestamp as dd/mm/yyyy, the latter on Vietnam's calendar day. */
 export function formatDate(value: string | null | undefined) {
   if (!value) return '—';
-  const [y, m, d] = value.slice(0, 10).split('-');
+  const day = value.includes('T') ? vnDate.format(new Date(value)) : value;
+  const [y, m, d] = day.slice(0, 10).split('-');
   return d && m && y ? `${d}/${m}/${y}` : value;
 }
 

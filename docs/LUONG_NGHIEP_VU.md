@@ -103,7 +103,11 @@ stateDiagram-v2
 ```
 
 - **Quy tắc nghiệp vụ**:
-  - Sinh viên chọn **Tòa nhà** và **Loại phòng** mong muốn, nộp đơn online.
+  - Sinh viên hoàn thiện hồ sơ trước khi nộp đơn: mã sinh viên, giới tính, khoa, điện thoại và người thân liên hệ. Mã sinh viên và giới tính chỉ nhập một lần; nhập sai thì liên hệ Ban quản lý.
+  - Sinh viên chọn **Kỳ ở**, **Tòa nhà** và **Loại phòng** mong muốn, nộp đơn online. Chỉ hiện tòa và loại phòng thuộc khu của sinh viên.
+  - Mở đăng ký cho kỳ đang diễn ra và kỳ kế tiếp. Lịch kỳ: HK1 từ tháng 8 đến tháng 1, HK2 từ tháng 2 đến tháng 5, HK3 (hè) tháng 6 và 7.
+  - Mỗi sinh viên chỉ có một đơn chờ duyệt, và mỗi kỳ chỉ một đơn chờ duyệt hoặc đã duyệt.
+  - Đơn đã duyệt mà sinh viên chưa có chỗ ở chuyển sang danh sách **Chờ xếp giường** cho đến khi nhận phòng (Luồng 4.1).
   - Sinh viên đang ở muốn ở tiếp kỳ sau thì nộp **đơn gia hạn** cho kỳ mới. Đơn được duyệt thì giữ nguyên giường và lần ở hiện tại. Hết kỳ mà không gia hạn thì làm thủ tục trả phòng (mục 4.3).
   - Ban quản lý xem danh sách đơn (lọc theo trạng thái `Chờ duyệt` / `Đã duyệt` / `Từ chối`).
   - Khi **Từ chối**, hệ thống **bắt buộc** nhập `lý do từ chối` (không cho phép để trống).
