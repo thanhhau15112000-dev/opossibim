@@ -77,25 +77,45 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 - POST /api/auth/google nhận credential từ Google Identity Services. Thành công trả 204 và cookie HttpOnly, Secure, SameSite=Lax. Sai token trả 401. Sai nguồn gửi hoặc tài khoản bị khóa trả 403.
 - POST /api/auth/logout hủy phiên hiện tại và trả 204.
 
+### Hồ sơ, đăng ký, lưu trú và thông báo (đã có)
+| Method | Endpoint | Quyền | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET`, `PUT` | `/api/students/me` | `STUDENT` | Hồ sơ của chính sinh viên. Mã SV và giới tính chỉ đặt một lần |
+| `GET` | `/api/registrations/options` | `STUDENT` | Kỳ đang mở (kỳ hiện tại và kỳ kế), tòa và loại phòng thuộc khu của sinh viên |
+| `GET` | `/api/registrations` | `ADMIN` (tất cả), `STUDENT` (của mình) | Kèm `needsBed`: đơn đã duyệt, chưa có lần ở và sinh viên chưa ở đâu |
+| `POST` | `/api/registrations` | `STUDENT` | Nộp đơn. Mỗi kỳ chỉ một đơn chờ duyệt hoặc đã duyệt |
+| `PATCH` | `/api/registrations/:id/approve`, `/reject` | `ADMIN` | Chỉ xử lý đơn đang chờ. Từ chối bắt buộc `reason` |
+| `GET` | `/api/rooms/:id/beds` | `ADMIN` | Giường của phòng kèm người đang ở |
+| `GET` | `/api/beds/available?registrationId=` | `ADMIN` | Giường trống, đúng khu, không bảo trì; giường đúng nguyện vọng xếp trước |
+| `PATCH` | `/api/beds/:id` | `ADMIN` | Bật/tắt bảo trì giường (`maintenance`) |
+| `GET` | `/api/stays` | `ADMIN` (`status`, mặc định `ACTIVE`), `STUDENT` (lịch sử của mình) | Danh sách nội trú kèm người thân và số hóa đơn chưa trả |
+| `POST` | `/api/stays/check-in` | `ADMIN` | `registrationId`, `bedId`, `checkIn` (mặc định hôm nay, giờ Việt Nam) |
+| `POST` | `/api/stays/:id/transfer` | `ADMIN` | Xem quy tắc bên dưới |
+| `GET` | `/api/notifications` | Mọi vai trò (của mình) | 100 thông báo mới nhất |
+| `PATCH` | `/api/notifications/:id/read`, `/read-all` | Mọi vai trò (của mình) | Đánh dấu đã đọc |
+
+- Mọi thao tác ghi nhận JSON từ chính ứng dụng. Lỗi 4xx có thể kèm `{"success":false,"code":"..."}` để giao diện hiện đúng thông báo, ví dụ `PROFILE_REQUIRED`, `DUPLICATE_REGISTRATION`, `INVALID_ASSIGNMENT`, `CONFLICT`.
+- Mỗi thao tác duyệt, nhận phòng, chuyển phòng ghi luôn thông báo cho sinh viên trong cùng một batch D1. `message` chỉ chứa chi tiết (kỳ, mã chỗ ở, lý do); giao diện dựng câu theo `type`.
+- Lần ở tính theo khoảng `[check_in, check_out)`: khi chuyển phòng, lần cũ kết thúc đúng ngày lần mới bắt đầu.
+- Trả phòng chưa mở: cần chốt chỉ số điện nước và hóa đơn cuối (giai đoạn hóa đơn) trước khi cho thanh lý.
+
 ---
 
 ## 3. Lộ trình Endpoints — Giai đoạn 2 (Nghiệp vụ lõi)
 
 | Nhóm | Prefix | Quyền chính | Endpoints dự kiến |
 | :--- | :--- | :--- | :--- |
-| Sinh viên | `/api/students` | `ADMIN` (CRUD), `STUDENT` (own) | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `PATCH /:id/status` |
+| Sinh viên | `/api/students` | `ADMIN` (xem, khóa tài khoản) | `GET /`, `GET /:id`, `PATCH /:id/status` |
 | Tòa nhà | `/api/buildings` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Phòng | `/api/rooms` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Giường | `/api/beds` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
-| Đơn đăng ký | `/api/registrations` | `STUDENT` (create/own), `ADMIN` (review) | `GET /`, `POST /`, `PATCH /:id/approve`, `PATCH /:id/reject` |
-| Lưu trú | `/api/stays` | `ADMIN` (manage), `STUDENT` (own) | `GET /`, `POST /check-in`, `POST /:id/transfer`, `POST /:id/check-out` |
+| Lưu trú | `/api/stays` | `ADMIN` | `POST /:id/check-out` (sau khi có hóa đơn cuối) |
 | Bảng giá | `/api/utility-rates` | ADMIN đặt giá, sinh viên xem lịch sử | `GET /`, `POST /` |
 | Chỉ số | `/api/utility-readings` | ADMIN chốt, sinh viên xem kỳ liên quan | `GET /`, `POST /` (chỉ số mới sau lần khởi tạo) |
 | Đối soát | `/api/bank-transactions` | ADMIN ghép giao dịch đúng số tiền, ghi lý do | `GET /`, `POST /:id/match` |
 | Hóa đơn | `/api/invoices` | ADMIN phát hành và ghi nhận tiền mặt, STUDENT xem hóa đơn cá nhân | `GET /`, `POST /`, `POST /:id/cash-payment`, `GET /:id/qr` (QR dự kiến) |
 | [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (dự kiến) |
 | Bảo trì | `/api/maintenance` | `STUDENT` (tạo, xem phiếu của mình, đọc phiếu chia sẻ trong phòng đang ở), `ADMIN` (assign), `TECHNICIAN` (update assigned) | `GET /`, `POST /`, `PATCH /:id/assign`, `PATCH /:id/status` |
-| Thông báo | `/api/notifications` | Authenticated (own) | `GET /`, `PATCH /:id/read`, `PATCH /read-all` |
 | Sơ đồ phòng | `/api/rooms/overview` | `ADMIN` | `GET` theo `buildingId`, `floor`, `genderType`, `status` |
 | Tra cứu nơi ở | `/api/students/locations` | `ADMIN` | `GET ?search=...` theo mã hoặc họ tên, trả chỗ ở hiện tại hoặc `null` |
 | Báo cáo | `/api/reports/:type` | `ADMIN` | `GET` xem trước, thêm `format=csv` để tải toàn bộ kết quả cùng bộ lọc |

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { toast } from 'sonner';
 import { BedDouble, Building2, Check, ClipboardList, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BarChartCard } from '../components/charts/BarChartCard';
@@ -6,42 +7,52 @@ import { DonutChartCard } from '../components/charts/DonutChartCard';
 import { Avatar, Badge, Button, Card, StatCard, type BadgeTone } from '../components/ui';
 import { revenueChartByPeriod } from '../data/mockData';
 import { localizeLabel } from '../i18n/localizeData';
+import { apiErrorMessage, useApiData } from '../hooks/useApiData';
+import { apiClient } from '../lib/api';
 import type {
   DormInvoice,
-  DormRegistration,
   DormRoom,
   MaintenanceTicket,
   NavSection,
-  RegistrationStatus,
+  RegistrationDto,
+  RegistrationState,
 } from '../types/dorm';
 import './features.css';
 
 export interface DashboardViewProps {
   rooms: DormRoom[];
-  registrations: DormRegistration[];
   invoices: DormInvoice[];
   tickets: MaintenanceTicket[];
   onNavigate?: (section: NavSection) => void;
-  onQuickApprove?: (id: string) => void;
 }
 
 const emptyChart: typeof revenueChartByPeriod = {};
 
-const regToneMap: Record<RegistrationStatus, BadgeTone> = {
-  pending: 'warning',
-  approved: 'success',
-  rejected: 'danger',
+const regToneMap: Record<RegistrationState, BadgeTone> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
 };
 
 export function DashboardView({
   rooms,
-  registrations,
   invoices,
   tickets,
   onNavigate,
-  onQuickApprove,
 }: DashboardViewProps) {
   const { t, i18n } = useTranslation();
+  const { data: regData, reload: reloadRegistrations } = useApiData<RegistrationDto[]>('/api/registrations');
+  const registrations = regData ?? [];
+  const pendingRegistrations = registrations.filter((r) => r.status === 'PENDING');
+  const quickApprove = async (reg: RegistrationDto) => {
+    try {
+      await apiClient.patch(`/api/registrations/${reg.id}/approve`, {});
+      toast.success(t('dorm.reg.toastApproved', { name: reg.studentName }));
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    }
+    reloadRegistrations();
+  };
   const lang = i18n.language === 'en' ? 'en' : 'vi';
 
   const localizedChartData = useMemo(
@@ -68,7 +79,7 @@ export function DashboardView({
 
   const activeRoomsCount = rooms.filter((r) => r.status !== 'maintenance').length;
   const collectedTotal = invoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
-  const pendingRegCount = registrations.filter((r) => r.status === 'pending').length;
+  const pendingRegCount = pendingRegistrations.length;
   const openTicketsCount = tickets.filter((tk) => tk.status !== 'completed').length;
 
   return (
@@ -150,7 +161,7 @@ export function DashboardView({
         />
       </div>
 
-      {import.meta.env.MODE === 'staging' && <Card className="section-card">
+      <Card className="section-card">
         <div className="section-head">
           <h2 className="section-title">{t('dashboard.recentRegistrations')}</h2>
           {onNavigate && <button
@@ -163,37 +174,38 @@ export function DashboardView({
         </div>
 
         <div className="divided-list">
-          {registrations.slice(0, 4).map((reg) => (
+          {pendingRegistrations.length === 0 && <span className="cell-sub">{t('dorm.reg.empty')}</span>}
+          {pendingRegistrations.slice(0, 4).map((reg) => (
             <div key={reg.id} className="divided-list__item">
               <div className="stack-row">
                 <Avatar name={reg.studentName} />
                 <div className="stack-col">
                   <span className="cell-primary">{reg.studentName}</span>
                   <span className="cell-sub">
-                    {reg.studentCode} • {localizeLabel(reg.preferredBuilding, lang)} •{' '}
-                    {localizeLabel(reg.roomType, lang)}
+                    {reg.studentCode} • {t('dorm.buildingLabel', { code: reg.buildingCode })} •{' '}
+                    {t(`dorm.roomType.${reg.desiredRoomType}`, { defaultValue: reg.desiredRoomType })} • {reg.semester}
                   </span>
                 </div>
               </div>
               <div className="stack-row">
-                {reg.status === 'pending' && onQuickApprove && (
+                {reg.status === 'PENDING' && (
                   <Button
                     size="sm"
                     variant="primary"
                     icon={<Check size={14} />}
-                    onClick={() => onQuickApprove(reg.id)}
+                    onClick={() => void quickApprove(reg)}
                   >
                     {t('dashboard.quickApprove')}
                   </Button>
                 )}
                 <Badge tone={regToneMap[reg.status]}>
-                  {t(`registrationStatus.${reg.status}`)}
+                  {t(`registrationStatus.${reg.status.toLowerCase()}`)}
                 </Badge>
               </div>
             </div>
           ))}
         </div>
-      </Card>}
+      </Card>
     </>
   );
 }

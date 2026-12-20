@@ -1,10 +1,7 @@
 import type { BarDatum } from '../components/charts/BarChartCard';
 import type {
   DormInvoice,
-  DormRegistration,
-  DormRoom,
   MaintenanceTicket,
-  NoticeItem,
   Resident,
 } from '../types/dorm';
 
@@ -98,97 +95,6 @@ export const revenueChartByPeriod: Record<string, BarDatum[]> = {
     { label: 'T12', roomFee: 196, utilityFee: 56 },
   ],
 };
-
-export const initialRooms: DormRoom[] = [
-  {
-    id: 'r1',
-    building: 'Tòa A',
-    roomCode: 'Phòng A-101',
-    roomType: 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN',
-    monthlyPrice: 800000,
-    amenities: ['Giường tầng', 'Quạt trần', 'Wi-Fi'],
-    status: 'full',
-    capacity: 4,
-    occupied: 4,
-    occupants: ['Nguyễn Minh Anh', 'Trần Quốc Huy', 'Gia Bảo', 'Tuấn Kiệt'],
-  },
-  {
-    id: 'r2',
-    building: 'Tòa A',
-    roomCode: 'Phòng A-102',
-    roomType: 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN',
-    monthlyPrice: 800000,
-    amenities: ['Giường tầng', 'Quạt trần', 'Wi-Fi'],
-    status: 'available',
-    capacity: 4,
-    occupied: 2,
-    occupants: ['Phạm Đăng Khoa', 'Khánh Duy'],
-  },
-  {
-    id: 'r3',
-    building: 'Tòa B',
-    roomCode: 'Phòng B-201',
-    roomType: 'PHÒNG 4 GIƯỜNG • MÁY LẠNH',
-    monthlyPrice: 1100000,
-    amenities: ['Máy lạnh', 'Giường tầng', 'Wi-Fi'],
-    status: 'available',
-    capacity: 4,
-    occupied: 2,
-    occupants: ['Lê Thảo Linh', 'Hoàng Ngọc Trâm'],
-  },
-  {
-    id: 'r4',
-    building: 'Tòa B',
-    roomCode: 'Phòng B-202',
-    roomType: 'PHÒNG 2 GIƯỜNG • DỊCH VỤ',
-    monthlyPrice: 1500000,
-    amenities: ['Máy lạnh', 'Dịch vụ', 'Tủ lạnh mini'],
-    status: 'maintenance',
-    capacity: 2,
-    occupied: 0,
-    occupants: [],
-  },
-];
-
-export const initialRegistrations: DormRegistration[] = [
-  {
-    id: 'reg1',
-    studentCode: 'SV-2025011',
-    studentName: 'Đỗ Gia Hân',
-    preferredBuilding: 'Tòa B',
-    roomType: 'Phòng 4 giường • Máy lạnh',
-    submittedAt: '12/12/2026',
-    status: 'pending',
-  },
-  {
-    id: 'reg2',
-    studentCode: 'SV-2025012',
-    studentName: 'Bùi Hoàng Nam',
-    preferredBuilding: 'Tòa A',
-    roomType: 'Phòng 4 giường • Tiêu chuẩn',
-    submittedAt: '11/12/2026',
-    status: 'pending',
-  },
-  {
-    id: 'reg3',
-    studentCode: 'SV-2024005',
-    studentName: 'Hoàng Ngọc Trâm',
-    preferredBuilding: 'Tòa B',
-    roomType: 'Phòng 4 giường • Máy lạnh',
-    submittedAt: '09/12/2026',
-    status: 'approved',
-  },
-  {
-    id: 'reg4',
-    studentCode: 'SV-2025018',
-    studentName: 'Ngô Tấn Tài',
-    preferredBuilding: 'Tòa B',
-    roomType: 'Phòng 2 giường • Dịch vụ',
-    submittedAt: '08/12/2026',
-    status: 'rejected',
-    rejectReason: 'Phòng dịch vụ Tòa B đang bảo trì, vui lòng chọn loại phòng khác.',
-  },
-];
 
 export const initialInvoices: DormInvoice[] = [
   {
@@ -301,29 +207,3 @@ export const initialMaintenance: MaintenanceTicket[] = [
   },
 ];
 
-export const initialNotices: NoticeItem[] = [
-  {
-    id: 'n1',
-    title: 'Phát hành hóa đơn phí nội trú & điện nước tháng 12/2026',
-    date: '12/12/2026',
-    body: 'Ban quản lý KTX đã phát hành hóa đơn tháng 12/2026. Sinh viên vui lòng thanh toán trước ngày 20/12/2026.',
-    tags: ['Khoản thu', 'Quan trọng'],
-    read: false,
-  },
-  {
-    id: 'n2',
-    title: 'Hoàn tất sửa chữa đèn LED tại phòng A-101',
-    date: '10/12/2026',
-    body: 'Kỹ thuật viên Trần Minh Tâm đã hoàn thành phiếu bảo trì BT-2026-003 và bàn giao lại thiết bị.',
-    tags: ['Bảo trì'],
-    read: false,
-  },
-  {
-    id: 'n3',
-    title: 'Thông báo lịch tổng vệ sinh & kiểm tra nội quy cuối tháng',
-    date: '08/12/2026',
-    body: 'Các phòng Tòa A và Tòa B giữ gìn vệ sinh chung và kiểm tra thiết bị điện trước 18:00 ngày Chủ nhật.',
-    tags: ['Nội quy KTX'],
-    read: true,
-  },
-];

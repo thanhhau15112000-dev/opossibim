@@ -19,7 +19,7 @@ Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò 
 
 ## Phạm vi D1 so với ERD
 
-Migration đầu tạo `users`, `students`, `buildings`, `rooms` và `beds`. Migration 0002 bổ sung phân khu, giới tính, khoa và mười bảng nghiệp vụ. Migration 0003 thêm phiên đăng nhập Google. Migration 0004 thêm thu tiền mặt, dòng bồi thường trên hóa đơn và người thân liên hệ của sinh viên. API phòng đếm các lần lưu trú đang hoạt động.
+Migration đầu tạo `users`, `students`, `buildings`, `rooms` và `beds`. Migration 0002 bổ sung phân khu, giới tính, khoa và mười bảng nghiệp vụ. Migration 0003 thêm phiên đăng nhập Google. Migration 0004 thêm thu tiền mặt, dòng bồi thường trên hóa đơn và người thân liên hệ của sinh viên. Migration 0005 thêm ngày nộp đơn và giới hạn một đơn còn hiệu lực cho mỗi sinh viên trong một kỳ; nếu D1 đã có hai đơn chờ hoặc đã duyệt cùng kỳ của một sinh viên thì migration dừng, cần xử lý dữ liệu trước. API phòng đếm các lần lưu trú đang hoạt động.
 
 Mười bảng còn lại gồm `registrations`, `stays`, `utility_rates`, `utility_readings`, `invoices`, `invoice_items`, `bank_transactions`, `payments`, `maintenance_requests` và `notifications`. Chưa dùng dữ liệu mô phỏng để nghiệm thu các nghiệp vụ này.
 

@@ -28,7 +28,7 @@ export function createRoomService(db: D1Database) {
     async create(input: CreateRoomInput) {
       const building = await db.prepare('SELECT id FROM buildings WHERE code=? AND is_active=1')
         .bind(input.buildingCode).first<{ id: string }>();
-      if (!building) throw new HttpError(404);
+      if (!building) throw new HttpError(404, 'BUILDING_NOT_FOUND');
       const id = crypto.randomUUID();
       try {
         await db.batch([
@@ -39,7 +39,7 @@ export function createRoomService(db: D1Database) {
               .bind(crypto.randomUUID(), id, 'G-' + String(i + 1).padStart(2, '0'))),
         ]);
       } catch (error) {
-        if (String(error).includes('UNIQUE constraint failed')) throw new HttpError(409);
+        if (String(error).includes('UNIQUE constraint failed')) throw new HttpError(409, 'ROOM_EXISTS');
         throw error;
       }
       return { id, ...input };

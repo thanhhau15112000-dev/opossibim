@@ -1579,3 +1579,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Room card opens the bed list */
+.room-card-button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
