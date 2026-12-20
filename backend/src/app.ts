@@ -1,13 +1,23 @@
 /// <reference types="@cloudflare/workers-types" />
 import express from 'express';
 import { createAuthController } from './controllers/auth.controller.js';
+import {
+  createNotificationController, createRegistrationController, createStayController, createStudentController,
+} from './controllers/dorm.controller.js';
 import { createRoomController } from './controllers/room.controller.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 import { requireSession, sameOrigin } from './middlewares/session.js';
 import { publicAuthRoutes, sessionAuthRoutes } from './routes/auth.routes.js';
+import {
+  bedRoutes, notificationRoutes, registrationRoutes, stayRoutes, studentRoutes,
+} from './routes/dorm.routes.js';
 import { roomRoutes } from './routes/room.routes.js';
 import { createAuthService } from './services/auth.service.js';
+import { createNotificationService } from './services/notification.service.js';
+import { createRegistrationService } from './services/registration.service.js';
 import { createRoomService } from './services/room.service.js';
+import { createStayService } from './services/stay.service.js';
+import { createStudentService } from './services/student.service.js';
 
 export interface AppConfig {
   db: D1Database;
@@ -20,6 +30,7 @@ export function createApp({ db, googleClientId, appOrigin }: AppConfig) {
   const authService = createAuthService(db, googleClientId);
   const auth = createAuthController(authService, appOrigin);
   const rooms = createRoomController(createRoomService(db));
+  const stays = createStayController(createStayService(db));
 
   const app = express();
   app.disable('x-powered-by');
@@ -30,7 +41,12 @@ export function createApp({ db, googleClientId, appOrigin }: AppConfig) {
   app.use('/api/auth', publicAuthRoutes(auth));
   app.use('/api', requireSession(authService));
   app.use('/api/auth', sessionAuthRoutes(auth));
-  app.use('/api/rooms', roomRoutes(rooms));
+  app.use('/api/rooms', roomRoutes(rooms, stays));
+  app.use('/api/beds', bedRoutes(stays));
+  app.use('/api/stays', stayRoutes(stays));
+  app.use('/api/students', studentRoutes(createStudentController(createStudentService(db))));
+  app.use('/api/registrations', registrationRoutes(createRegistrationController(createRegistrationService(db))));
+  app.use('/api/notifications', notificationRoutes(createNotificationController(createNotificationService(db))));
 
   app.use(notFound);
   app.use(errorHandler);

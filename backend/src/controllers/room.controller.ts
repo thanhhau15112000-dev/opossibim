@@ -9,7 +9,6 @@ export function createRoomController(rooms: RoomService) {
     },
 
     async create(req: Request, res: Response) {
-      if (!req.is('application/json') || req.get('sec-fetch-site') === 'cross-site') return res.sendStatus(403);
       const result = createRoomSchema.safeParse(req.body);
       if (!result.success) return res.sendStatus(400);
       res.status(201).json({ success: true, data: await rooms.create(result.data) });

@@ -3,10 +3,12 @@ import { HttpError } from '../utils/httpError.js';
 
 // Occupancy comes from active stays. Never expose residents in this catalog.
 const listRoomsSql = `
-  SELECT r.id, b.code AS buildingCode, b.name AS buildingName,
+  SELECT r.id, b.id AS buildingId, b.code AS buildingCode, b.name AS buildingName,
     r.room_code AS roomCode, r.room_type AS roomType, r.floor,
+    CASE WHEN b.gender_type='MIXED' THEN r.gender_type ELSE b.gender_type END AS genderType,
     r.capacity, r.monthly_price AS monthlyPrice,
     COUNT(b2.id) AS bedCount, COUNT(s.id) AS occupiedBeds,
+    COALESCE(SUM(b2.maintenance),0) AS maintenanceBeds,
     CASE WHEN r.maintenance THEN 'MAINTENANCE'
       WHEN COUNT(s.id)=r.capacity THEN 'FULL'
       WHEN SUM(CASE WHEN b2.id IS NOT NULL AND b2.maintenance=0 AND s.id IS NULL THEN 1 ELSE 0 END)=0
@@ -20,7 +22,7 @@ export function createRoomService(db: D1Database) {
   return {
     async list() {
       const { results } = await db.prepare(listRoomsSql).all<Record<string, unknown>>();
-      return results.map(room => ({ ...room, occupants: [] }));
+      return results;
     },
 
     async create(input: CreateRoomInput) {

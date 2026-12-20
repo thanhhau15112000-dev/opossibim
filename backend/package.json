@@ -7,7 +7,7 @@
     "dev": "cd .. && npx --yes wrangler@4.162.0 dev --local --port 8787",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "tsc && node d1-constraints.test.mjs && node d1-0004.test.mjs && node google-auth.test.mjs && node phase1-api.test.mjs"
+    "test": "tsc && node d1-constraints.test.mjs && node d1-0004.test.mjs && node google-auth.test.mjs && node phase1-api.test.mjs && node dorm-flow.test.mjs"
   },
   "dependencies": {
     "express": "^5.3.0",

@@ -8,5 +8,8 @@ export const notFound: RequestHandler = (_req, res) => {
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   const status = typeof error?.status === 'number' && error.status >= 400 && error.status < 500
     ? error.status : 500;
+  if (status < 500 && typeof error?.code === 'string' && /^[A-Z_]+$/.test(error.code)) {
+    return res.status(status).json({ success: false, code: error.code });
+  }
   res.sendStatus(status);
 };
