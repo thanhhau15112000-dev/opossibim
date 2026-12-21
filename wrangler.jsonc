@@ -48,6 +48,7 @@
         }
       },
       "vars": {
+        "SEPAY_ACCOUNT": "0000000001",
         "APP_ORIGIN": "https://opossibim-staging.thanhhau15112000.workers.dev"
       }
     }
