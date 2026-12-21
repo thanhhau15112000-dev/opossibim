@@ -69,14 +69,9 @@ const EXACT_EN_MAP: Record<string, string> = {
   'HK1 2026–2027': 'Term 1 • 2026–2027',
   'HK1 • 2026–2027': 'Term 1 • 2026–2027',
 
-  // Sample maintenance items & technicians
+  // Sample maintenance items
   'Đèn LED học tập': 'Study LED Lamp',
   'Ban quản lý KTX': 'Dorm Management',
-  'Lê Văn Hùng (KTV)': 'Lê Văn Hùng (Tech)',
-  'Trần Minh Tâm (KTV)': 'Trần Minh Tâm (Tech)',
-  'Lê Văn Hùng (KTV Điện - Lạnh)': 'Lê Văn Hùng (HVAC Tech)',
-  'Trần Minh Tâm (KTV Điện - Nước)': 'Trần Minh Tâm (MEP Tech)',
-  'Phạm Quang Vinh (KTV Nội thất)': 'Phạm Quang Vinh (Furniture Tech)',
 
   // Sample mock descriptions & notices
   'Phòng dịch vụ Tòa B đang bảo trì, vui lòng chọn loại phòng khác.':
@@ -85,20 +80,20 @@ const EXACT_EN_MAP: Record<string, string> = {
     'Ceiling fan makes loud noise and vibrates at speed 3.',
   'Máy lạnh rò rỉ nước, cần vệ sinh và nạp gas.':
     'Air conditioner is leaking water; needs cleaning and refrigerant refill.',
-  'Kiểm tra đường ống thoát nước và bổ sung gas R32.':
-    'Inspect drain pipe and top up R32 refrigerant.',
   'Bóng đèn khu vực giường G-01 bị nhấp nháy.':
     'LED lamp near bed G-01 is flickering.',
-  'Đã thay mới bóng LED 18W và kiểm tra ổn định.':
-    'Replaced 18W LED bulb and verified stable operation.',
+  'Đã thay mới bóng LED 18W.':
+    'Replaced the 18W LED bulb.',
+  'Quạt trần phòng A-102 kêu to.':
+    'Ceiling fan in room A-102 is noisy.',
   'Phát hành hóa đơn phí nội trú & điện nước tháng 12/2026':
     'December 2026 Dormitory Fee & Utility Invoices Issued',
   'Ban quản lý KTX đã phát hành hóa đơn tháng 12/2026. Sinh viên vui lòng thanh toán trước ngày 20/12/2026.':
     'Dormitory management has issued December 2026 invoices. Residents please complete payment before 20/12/2026.',
   'Hoàn tất sửa chữa đèn LED tại phòng A-101':
     'Completed LED Lamp Repair in Room A-101',
-  'Kỹ thuật viên Trần Minh Tâm đã hoàn thành phiếu bảo trì BT-2026-003 và bàn giao lại thiết bị.':
-    'Technician Trần Minh Tâm completed ticket BT-2026-003 and handed over the equipment.',
+  'Ban quản lý đã hoàn thành phiếu bảo trì BT-2026-003 và bàn giao lại thiết bị.':
+    'Dorm management completed ticket BT-2026-003 and handed over the equipment.',
   'Thông báo lịch tổng vệ sinh & kiểm tra nội quy cuối tháng':
     'Monthly General Cleaning & Dormitory Rules Inspection',
   'Các phòng Tòa A và Tòa B giữ gìn vệ sinh chung và kiểm tra thiết bị điện trước 18:00 ngày Chủ nhật.':

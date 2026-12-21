@@ -43,7 +43,7 @@ try {
   assert.equal((await request('google','',{},'https://other.invalid')).status,403);
   assert.equal((await login('x','x@gmail.com',{nonce:'wrong'})).status,401);
   assert.equal((await login('x','x@gmail.com',{email_verified:false})).status,401);
-  for(const role of ['ADMIN','TECHNICIAN','STUDENT']) {
+  for(const role of ['ADMIN','STUDENT']) {
     const email=role.toLowerCase()+'@gmail.com';
     if(role!=='STUDENT')db.prepare('INSERT INTO users(id,email,full_name,role) VALUES(?,?,?,?)').run(role,email,role,role);
     const auth=await login(role,email);

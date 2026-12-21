@@ -71,7 +71,7 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 ### Auth & Hồ sơ tài khoản (`/api/auth`)
 | Method | Endpoint | Quyền | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `TECHNICIAN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentCode` nếu đã có hồ sơ sinh viên) |
+| `GET` | `/api/auth/me` | Authenticated (`ADMIN`, `STUDENT`) | Lấy thông tin người dùng hiện tại (kèm `studentCode` nếu đã có hồ sơ sinh viên) |
 
 - GET /api/auth/google cấp Client ID công khai và mã ngẫu nhiên cho lần đăng nhập.
 - POST /api/auth/google nhận credential từ Google Identity Services. Thành công trả 204 và cookie HttpOnly, Secure, SameSite=Lax. Sai token trả 401. Sai nguồn gửi hoặc tài khoản bị khóa trả 403.
@@ -115,13 +115,13 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 | Đối soát | `/api/bank-transactions` | ADMIN ghép giao dịch đúng số tiền, ghi lý do | `GET /`, `POST /:id/match` |
 | Hóa đơn | `/api/invoices` | ADMIN phát hành và ghi nhận tiền mặt, STUDENT xem hóa đơn cá nhân | `GET /`, `POST /`, `POST /:id/cash-payment`, `GET /:id/qr` (QR dự kiến) |
 | [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (dự kiến) |
-| Bảo trì | `/api/maintenance` | `STUDENT` (tạo, xem phiếu của mình, đọc phiếu chia sẻ trong phòng đang ở), `ADMIN` (assign), `TECHNICIAN` (update assigned) | `GET /`, `POST /`, `PATCH /:id/assign`, `PATCH /:id/status` |
+| Bảo trì | `/api/maintenance` | `STUDENT` (tạo, xem phiếu của mình, đọc phiếu chia sẻ trong phòng đang ở), `ADMIN` (xem tất cả, đổi trạng thái) | `GET /`, `POST /`, `PATCH /:id/status` |
 | Sơ đồ phòng | `/api/rooms/overview` | `ADMIN` | `GET` theo `buildingId`, `floor`, `genderType`, `status` |
 | Tra cứu nơi ở | `/api/students/locations` | `ADMIN` | `GET ?search=...` theo mã hoặc họ tên, trả chỗ ở hiện tại hoặc `null` |
 | Báo cáo | `/api/reports/:type` | `ADMIN` | `GET` xem trước, thêm `format=csv` để tải toàn bộ kết quả cùng bộ lọc |
 | Dashboard | `/api/dashboard/summary` | `ADMIN` | `GET /` |
 
-Sinh viên chỉ xem tòa và loại phòng phù hợp khi đăng ký, cùng thông tin chỗ ở của mình. Kỹ thuật viên chỉ xem vị trí cần sửa trên phiếu được giao. Cả hai không được xem danh sách người ở từng giường, tra cứu toàn KTX hoặc xuất báo cáo. Máy chủ trả 403 khi vượt quyền, kể cả khi tải tệp trực tiếp.
+Sinh viên chỉ xem tòa và loại phòng phù hợp khi đăng ký, cùng thông tin chỗ ở của mình. Sinh viên không được xem danh sách người ở từng giường, tra cứu toàn KTX hoặc xuất báo cáo. Máy chủ trả 403 khi vượt quyền, kể cả khi tải tệp trực tiếp.
 
 `POST /api/stays/:id/transfer` nhận `bedId`, `reason` và `transferDate`. Trả 400 nếu sai khu hoặc ngày không hợp lệ, 409 nếu lần ở đã kết thúc hoặc giường vừa có người nhận. Thành công trả mã lần ở cũ và mới.
 

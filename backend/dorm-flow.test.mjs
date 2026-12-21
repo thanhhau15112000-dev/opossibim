@@ -15,9 +15,7 @@ const count = (sql, ...args) => db.prepare(sql).get(...args).n;
 
 try {
   db.prepare("INSERT INTO users(id,email,full_name,role) VALUES('u-adm','admin@itc.edu.vn','Admin','ADMIN')").run();
-  db.prepare("INSERT INTO users(id,email,full_name,role) VALUES('u-tech','tech@itc.edu.vn','Tech','TECHNICIAN')").run();
   const admin = await login('s-adm', 'admin@itc.edu.vn');
-  const tech = await login('s-tech', 'tech@itc.edu.vn');
   const minh = await login('s-minh', 'minh@itc.edu.vn');
   const nam = await login('s-nam', 'nam@itc.edu.vn');
   const lan = await login('s-lan', 'lan@itc.edu.vn');
@@ -63,7 +61,6 @@ try {
   const own = (await json(await call('/api/registrations', { cookie: nam }), 200)).data;
   assert.deepEqual(own.map((r) => [r.id, r.priorityGroup, r.note]), [[namReg.id, 'POOR', 'Xin ở tầng thấp']]);
   assert.equal(db.prepare('SELECT note FROM registrations WHERE id=?').get(minhReg.id).note, null, 'blank note is stored as NULL');
-  await json(await call('/api/registrations', { cookie: tech }), 403);
   await json(await call(`/api/registrations/${minhReg.id}/approve`, { method: 'PATCH', cookie: minh, body: {} }), 403);
   await json(await call(`/api/registrations/${minhReg.id}/reject`, { method: 'PATCH', cookie: admin, body: { reason: '' } }), 400);
   const noJson = await call(`/api/registrations/${minhReg.id}/approve`, { method: 'PATCH', cookie: admin });
@@ -143,7 +140,6 @@ try {
   assert.deepEqual(active.map((s) => s.studentCode).sort(), ['SV001', 'SV002', 'SV003']);
   assert.equal(active.find((s) => s.studentCode === 'SV001').emergencyPhone, '0912345678');
   assert.equal((await json(await call('/api/stays', { cookie: minh }), 200)).data.length, 2);
-  await json(await call('/api/stays', { cookie: tech }), 403);
   await json(await call('/api/stays?status=BAD', { cookie: admin }), 400);
   console.log('08. Stays: ADMIN sees residents, a student only their history: PASS');
 
@@ -153,7 +149,6 @@ try {
   await json(await call(`/api/notifications/${latest.id}/read`, { method: 'PATCH', cookie: minh, body: {} }), 204);
   await json(await call('/api/notifications/read-all', { method: 'PATCH', cookie: minh, body: {} }), 204);
   assert.ok((await json(await call('/api/notifications', { cookie: minh }), 200)).data.every((n) => n.readAt));
-  assert.equal((await json(await call('/api/notifications', { cookie: tech }), 200)).data.length, 0);
   console.log('09. Notifications: own inbox, mark one or all as read: PASS');
 
   // 10. A student sees their own room; roommates by name and faculty only.

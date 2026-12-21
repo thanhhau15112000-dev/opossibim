@@ -1,6 +1,6 @@
 # Cloudflare · Giai đoạn 1
 
-Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò và chuyển `/api/*` đến Express (`backend/src/app.ts`).
+Một Worker phục vụ React Router từ `frontend/dist` cho cả hai vai trò và chuyển `/api/*` đến Express (`backend/src/app.ts`).
 
 ## Kiểm tra local
 
@@ -10,7 +10,7 @@ Một Worker phục vụ React Router từ `frontend/dist` cho cả ba vai trò 
 
 ## Trước khi đưa lên tài khoản cá nhân
 
-- Mỗi Worker có D1 riêng. Chỉ tạo dữ liệu thử trên staging. Cấp vai trò ADMIN, TECHNICIAN cho các tài khoản đã xác minh. Migration đầu chỉ tạo 5 trong [16 bảng](ERD.md).
+- Mỗi Worker có D1 riêng. Chỉ tạo dữ liệu thử trên staging. Cấp vai trò ADMIN cho các tài khoản đã xác minh. Migration đầu chỉ tạo 5 trong [16 bảng](ERD.md).
 - Chạy từng migration trên staging trước production. Migration 0004 dựng lại bảng `payments` và `invoice_items`; xuất bản sao D1 (`wrangler d1 export`) trước khi chạy trên production. Tạo Web Client Google riêng cho từng môi trường, khai báo đúng JavaScript origin. Đặt GOOGLE_CLIENT_ID trong GitHub Environment staging hoặc main. APP_ORIGIN được khai báo trong wrangler.jsonc. Khi thiếu Client ID, CI staging chỉ tải phiên bản lên mà không chuyển lưu lượng. Không lưu Client Secret trong giao diện.
 - Kiểm tra đăng nhập thật, tài khoản bị khóa, phân quyền, tải lại và đăng xuất trên staging. Chỉ sau khi đạt mới áp dụng migration, phát hành main và bỏ Access ở production.
 - Kiểm tra tạo phòng, tải lại và thử mã trùng. Các luồng lưu trú, phát hành hóa đơn và sửa chữa vẫn là bản mô phỏng. Khi triển khai [SePay](SEPAY.md), tách riêng webhook khỏi phiên người dùng và xác minh chữ ký trước khi ghi tiền.

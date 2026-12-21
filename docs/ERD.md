@@ -37,7 +37,7 @@ erDiagram
         string avatar_url "nullable"
         datetime last_login_at "nullable"
         string full_name
-        string role
+        string role "ADMIN | STUDENT"
         bool is_active
     }
     sessions {
@@ -175,8 +175,9 @@ erDiagram
         uuid assigned_technician_id FK "nullable"
         string title
         string description
-        string status
+        string status "NEW | IN_PROGRESS | COMPLETED | CANCELLED"
         string resolution_note "nullable"
+        string cancel_reason "nullable"
         datetime completed_at "nullable"
     }
     notifications {
@@ -193,7 +194,7 @@ erDiagram
 
 ## Ràng buộc khi triển khai
 
-- **Phiên đăng nhập.** Một tài khoản có thể có nhiều phiên. D1 chỉ lưu mã băm của khóa phiên. Mỗi phiên hết hạn sau 8 giờ. Đăng xuất xóa phiên hiện tại. Mọi yêu cầu kiểm tra trạng thái và vai trò mới nhất của tài khoản.
+- **Phiên đăng nhập.** Một tài khoản có thể có nhiều phiên. D1 chỉ lưu mã băm của khóa phiên. Mỗi phiên hết hạn sau 8 giờ. Đăng xuất xóa phiên hiện tại. Mọi yêu cầu kiểm tra trạng thái và vai trò mới nhất của tài khoản. Chỉ có hai vai trò ADMIN và STUDENT; trigger của migration 0007 từ chối vai trò khác.
 
 - **Phân khu.** Phòng kế thừa khu nam hoặc nữ của tòa. Tòa hỗn hợp phân khu theo phòng. Kiểm tra khu với hồ sơ khi nhận và chuyển phòng. Không đổi khu nếu mâu thuẫn với người đang ở.
 - **Tra cứu.** Từ mã sinh viên hoặc họ tên, tìm lần ở đang hiệu lực rồi nối giường, phòng và tòa. Không lưu thêm địa chỉ phòng hiện tại trong hồ sơ sinh viên.
@@ -202,6 +203,6 @@ erDiagram
 - **Điện nước.** Một bảng giá chung cho mỗi ngày hiệu lực, giữ nguyên bản đã dùng. Các khoảng ghi của một phòng nối tiếp, không chồng nhau. Chốt khi hết tháng, đổi giá hoặc trả phòng. Chỉ số đầu bằng số cuối trước đó, số mới không giảm.
 - **Hóa đơn.** Duy nhất theo sinh viên và tháng. Mỗi dòng thuộc lần ở của đúng sinh viên. Dòng tiền phòng không gắn chỉ số. Dòng điện hoặc nước phải gắn đúng lần ghi của phòng. Không lặp cùng khoản, lần ở và khoảng tính. Dòng bồi thường (`DAMAGE`) ghi vào hóa đơn cuối, mang ngày bàn giao và mô tả hư hỏng. Một ngày bàn giao có thể có nhiều dòng bồi thường. Tổng hóa đơn bằng tổng các dòng, lưu tiền theo đồng.
 - **Thu tiền.** Mỗi hóa đơn có tối đa một khoản thu và luôn thu đủ. Khoản thu chuyển khoản (`BANK`) gắn đúng một giao dịch SePay chưa dùng, số tiền bằng toàn bộ hóa đơn. Khoản thu tiền mặt (`CASH`) không gắn giao dịch, phải ghi người thu. Ghi khoản thu và chuyển UNPAID sang PAID cùng lúc.
-- **Sự cố.** Giữ phòng và người báo ban đầu khi sinh viên chuyển đi. Phiếu mới chưa cần người phụ trách. Khi hoàn thành phải có kết quả và thời điểm. Thông báo thuộc người nhận, tra nguồn theo loại và mã tham chiếu.
+- **Sự cố.** Giữ phòng và người báo ban đầu khi sinh viên chuyển đi. Ban quản lý tự gọi thợ nên `assigned_technician_id` không còn dùng. Phiếu hoàn thành hoặc đã hủy phải có thời điểm đóng; ghi chú kết quả không bắt buộc, phiếu hủy phải có lý do. Schema 0002 vẫn bắt buộc `resolution_note` khi `COMPLETED` và chưa có `cancel_reason`, nên khi làm API bảo trì cần thêm migration cho hai điểm này. Thông báo thuộc người nhận, tra nguồn theo loại và mã tham chiếu.
 
 [Quy trình](LUONG_NGHIEP_VU.md) · [Đối soát SePay](SEPAY.md)

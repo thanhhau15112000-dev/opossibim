@@ -4,7 +4,8 @@ export type InvoiceStatus = 'paid' | 'unpaid';
 export type PaymentMethod = 'BANK' | 'CASH';
 export type RoomStatus = 'available' | 'full' | 'maintenance';
 export type RoomFilter = 'all' | RoomStatus;
-export type MaintenanceStatus = 'new' | 'assigned' | 'in_progress' | 'completed';
+export type MaintenanceStatus = 'new' | 'in_progress' | 'completed' | 'cancelled';
+export type MaintenanceCancelReason = 'duplicate' | 'working' | 'not_dorm' | 'other';
 export type MaintenancePriority = 'urgent' | 'medium' | 'low';
 
 export interface Resident {
@@ -65,12 +66,15 @@ export interface MaintenanceTicket {
   equipment: string;
   description: string;
   priority?: MaintenancePriority;
+  /** Calendar day in Vietnam, YYYY-MM-DD. */
   createdAt: string;
-  technician?: string;
-  assignNote?: string;
-  resolutionNote?: string;
-  repairCost?: number;
   status: MaintenanceStatus;
+  /** Day the office marked the ticket completed or cancelled. */
+  closedAt?: string;
+  resolutionNote?: string;
+  cancelReason?: MaintenanceCancelReason;
+  /** Required when cancelReason is 'other'. */
+  cancelNote?: string;
 }
 
 // ---- API data (Worker + D1) ----

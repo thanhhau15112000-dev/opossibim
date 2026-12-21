@@ -44,6 +44,7 @@ import { todayVn } from './lib/format';
 import type {
   DormInvoice,
   DormRoom,
+  MaintenanceCancelReason,
   MaintenanceTicket,
   NotificationDto,
   RegistrationDto,
@@ -105,27 +106,6 @@ function AuthenticatedWorkspace() {
   // Sidebar menu
 
   const navItems = useMemo<NavItem<string>[]>(() => {
-    if (user?.role === USER_ROLES.TECHNICIAN) {
-      return [
-        {
-          id: '/technician/maintenance',
-          label: t('nav.maintenance'),
-          icon: <Wrench size={18} />,
-        },
-        {
-          id: '/technician/notices',
-          label: t('nav.notices'),
-          icon: <Bell size={18} />,
-          badgeCount: unreadNoticeCount,
-        },
-        {
-          id: '/technician/settings',
-          label: t('nav.settings'),
-          icon: <Settings size={18} />,
-        },
-      ];
-    }
-
     if (user?.role === USER_ROLES.STUDENT) {
       return [
         {
@@ -180,7 +160,6 @@ function AuthenticatedWorkspace() {
 
   const roleDisplayMap: Record<UserRole, string> = {
     ADMIN: t('common.adminRole'),
-    TECHNICIAN: t('auth.roleTech'),
     STUDENT: t('auth.roleStudent'),
   };
 
@@ -200,48 +179,37 @@ function AuthenticatedWorkspace() {
   const handleCreateTicket = (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
   ) => {
-    const nextCode = `BT-${new Date().getFullYear()}-${String(tickets.length + 1).padStart(3, '0')}`;
+    // Next number after the highest one this year, so a code is never reused.
+    const today = todayVn();
+    const prefix = `BT-${today.slice(0, 4)}-`;
+    const last = Math.max(0, ...tickets
+      .filter((tk) => tk.ticketCode.startsWith(prefix))
+      .map((tk) => Number(tk.ticketCode.slice(prefix.length)) || 0));
+    const nextCode = `${prefix}${String(last + 1).padStart(3, '0')}`;
     setTickets((prev) => [
       {
         ...ticket,
         ownerUserId: user?.id,
         id: String(Date.now()),
         ticketCode: nextCode,
-        createdAt: new Date().toLocaleDateString('vi-VN'),
+        createdAt: today,
         status: 'new',
       },
       ...prev,
     ]);
   };
 
-  const handleAssignTicket = (id: string, technician: string, assignNote?: string) => {
-    setTickets((prev) =>
-      prev.map((tk) =>
-        tk.id === id
-          ? { ...tk, status: 'in_progress', technician, assignNote: assignNote || undefined }
-          : tk,
-      ),
-    );
+  /** The office moves a ticket forward itself: new → in progress → completed, or cancels an open one. */
+  const updateOpenTicket = (id: string, change: Partial<MaintenanceTicket>) => {
+    setTickets((prev) => prev.map((tk) => (
+      tk.id === id && (tk.status === 'new' || tk.status === 'in_progress') ? { ...tk, ...change } : tk
+    )));
   };
-
-  const handleCompleteTicket = (
-    id: string,
-    resolutionNote: string,
-    repairCost?: number,
-  ) => {
-    setTickets((prev) =>
-      prev.map((tk) =>
-        tk.id === id
-          ? {
-              ...tk,
-              status: 'completed',
-              resolutionNote,
-              repairCost: repairCost && repairCost > 0 ? repairCost : undefined,
-            }
-          : tk,
-      ),
-    );
-  };
+  const handleStartTicket = (id: string) => updateOpenTicket(id, { status: 'in_progress' });
+  const handleCompleteTicket = (id: string, resolutionNote?: string) =>
+    updateOpenTicket(id, { status: 'completed', closedAt: todayVn(), resolutionNote });
+  const handleCancelTicket = (id: string, cancelReason: MaintenanceCancelReason, cancelNote?: string) =>
+    updateOpenTicket(id, { status: 'cancelled', closedAt: todayVn(), cancelReason, cancelNote });
 
   const only = (role: UserRole, view: ReactElement) => <ProtectedRoute allowedRoles={[role]}>{view}</ProtectedRoute>;
   const admin = (view: ReactElement) => only(USER_ROLES.ADMIN, view);
@@ -287,9 +255,6 @@ function AuthenticatedWorkspace() {
         <Route path="/admin/registrations" element={admin(<RegistrationsView onChanged={registrationsApi.reload} />)} />
         <Route path="/admin/notices" element={admin(<NoticesView onChanged={inbox.reload} />)} />
 
-        {/* TECHNICIAN */}
-        <Route path="/technician/notices" element={only(USER_ROLES.TECHNICIAN, <NoticesView onChanged={inbox.reload} />)} />
-
         {/* STUDENT */}
         <Route path="/student/portal" element={only(USER_ROLES.STUDENT, <StudentPortalView />)} />
         <Route path="/student/notices" element={only(USER_ROLES.STUDENT, <NoticesView onChanged={inbox.reload} />)} />
@@ -298,15 +263,11 @@ function AuthenticatedWorkspace() {
         {isStaging && <>
           <Route path="/admin/billing" element={admin(<BillingView invoices={invoices} residents={residents} onCreateInvoice={handleCreateInvoice} onRecordCash={handleRecordCash} />)} />
           <Route path="/admin/maintenance" element={admin(
-            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onAssignTicket={handleAssignTicket} onCompleteTicket={handleCompleteTicket} />,
+            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
           )} />
           <Route path="/admin/settings" element={admin(<SettingsView />)} />
-          <Route path="/technician/maintenance" element={only(USER_ROLES.TECHNICIAN,
-            <MaintenanceView tickets={tickets} rooms={rooms} onCreateTicket={handleCreateTicket} onAssignTicket={handleAssignTicket} onCompleteTicket={handleCompleteTicket} />,
-          )} />
-          <Route path="/technician/settings" element={only(USER_ROLES.TECHNICIAN, <SettingsView />)} />
           <Route path="/student/maintenance" element={only(USER_ROLES.STUDENT,
-            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onAssignTicket={handleAssignTicket} onCompleteTicket={handleCompleteTicket} />,
+            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
           )} />
           <Route path="/student/settings" element={only(USER_ROLES.STUDENT, <SettingsView />)} />
         </>}

@@ -6,29 +6,27 @@
 
 ## 1. Vai trò & Ma trận phân quyền (RBAC)
 
-Hệ thống gồm **3 vai trò chính**:
+Hệ thống gồm **2 vai trò**:
 
-1. **Ban quản lý KTX (`ADMIN`)**: Toàn quyền quản trị danh mục tòa/phòng/giường, quản lý hồ sơ sinh viên, duyệt đơn đăng ký nội trú, xếp/chuyển/trả phòng, lập hóa đơn & thu phí, tiếp nhận/phân công sự cố bảo trì và xem Dashboard vận hành.
-2. **Nhân viên kỹ thuật (`TECHNICIAN`)**: Xem danh sách yêu cầu bảo trì được phân công, cập nhật trạng thái xử lý (`Đang xử lý` -> `Hoàn thành`) kèm ghi chú kết quả, cập nhật hồ sơ cá nhân và nhận thông báo phân công.
-3. **Sinh viên nội trú (`STUDENT`)**: Đăng ký tài khoản/nộp đơn nội trú, xem Cổng sinh viên (phòng/giường đang ở, đơn đăng ký, hóa đơn & công nợ của riêng mình), gửi phiếu báo hỏng thiết bị cho phòng đang ở, cập nhật thông tin liên hệ và nhận thông báo.
+1. **Ban quản lý KTX (`ADMIN`)**: Toàn quyền quản trị danh mục tòa/phòng/giường, quản lý hồ sơ sinh viên, duyệt đơn đăng ký nội trú, xếp/chuyển/trả phòng, lập hóa đơn & thu phí, tiếp nhận sự cố, tự liên hệ thợ sửa, cập nhật tiến độ phiếu bảo trì và xem Dashboard vận hành.
+2. **Sinh viên nội trú (`STUDENT`)**: Đăng ký tài khoản/nộp đơn nội trú, xem Cổng sinh viên (phòng/giường đang ở, đơn đăng ký, hóa đơn & công nợ của riêng mình), gửi phiếu báo hỏng thiết bị cho phòng đang ở, cập nhật thông tin liên hệ và nhận thông báo.
 
 ### Ma trận phân quyền theo chức năng
 
-| Module / Chức năng | Ban quản lý (`ADMIN`) | Kỹ thuật viên (`TECHNICIAN`) | Sinh viên (`STUDENT`) |
-| :--- | :---: | :---: | :---: |
-| Đăng nhập bằng Google và xem hồ sơ cá nhân | ✅ | ✅ | ✅ |
-| Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ | ✅ |
-| Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | ❌ | Chỉ xem hồ sơ bản thân |
-| Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem phòng liên quan sự cố | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
-| Gửi đơn đăng ký nội trú | ❌ | ❌ | ✅ |
-| Duyệt / Từ chối đơn đăng ký nội trú | ✅ | ❌ | ❌ |
-| Xếp giường / Nhận phòng / Chuyển phòng / Trả phòng | ✅ | ❌ | Chỉ xem lịch sử lưu trú của mình |
-| Lập hóa đơn và thu phí | Phát hành, đối soát, ghi nhận tiền mặt | — | Xem và thanh toán hóa đơn cá nhân qua SePay |
-| Gửi phiếu báo hỏng thiết bị phòng ở | ✅ (tạo hộ nếu cần) | ❌ | ✅ (chỉ phòng mình đang ở) |
-| Phân công Kỹ thuật viên xử lý sự cố | ✅ | ❌ | ❌ |
-| Cập nhật tiến độ xử lý sự cố (`Đang xử lý` -> `Hoàn thành`) | ✅ | ✅ (chỉ phiếu được phân công) | ❌ |
-| Dashboard thống kê vận hành KTX | ✅ | ❌ | ❌ |
-| Cổng sinh viên (Trang tổng quan cá nhân) | ❌ | ❌ | ✅ |
+| Module / Chức năng | Ban quản lý (`ADMIN`) | Sinh viên (`STUDENT`) |
+| :--- | :---: | :---: |
+| Đăng nhập bằng Google và xem hồ sơ cá nhân | ✅ | ✅ |
+| Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ |
+| Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | Chỉ xem hồ sơ bản thân |
+| Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
+| Gửi đơn đăng ký nội trú | ❌ | ✅ |
+| Duyệt / Từ chối đơn đăng ký nội trú | ✅ | ❌ |
+| Xếp giường / Nhận phòng / Chuyển phòng / Trả phòng | ✅ | Chỉ xem lịch sử lưu trú của mình |
+| Lập hóa đơn và thu phí | Phát hành, đối soát, ghi nhận tiền mặt | Xem và thanh toán hóa đơn cá nhân qua SePay |
+| Gửi phiếu báo hỏng thiết bị phòng ở | ✅ (tạo hộ nếu cần) | ✅ (chỉ phòng mình đang ở) |
+| Cập nhật tiến độ xử lý sự cố (`Đang xử lý` -> `Hoàn thành`) | ✅ | Xem tiến độ phiếu của mình |
+| Dashboard thống kê vận hành KTX | ✅ | ❌ |
+| Cổng sinh viên (Trang tổng quan cá nhân) | ❌ | ✅ |
 
 > **Quy tắc bảo mật bắt buộc**:
 > - Mọi API private phải đi qua Middleware xác thực phiên D1 (`401 Unauthorized` nếu thiếu/hết hạn phiên).
@@ -52,8 +50,8 @@ flowchart TD
     H1 --> H2["Thanh toán đủ một lần qua QR SePay<br/>hoặc nộp tiền mặt tại văn phòng"]
 
     G --> I["SV gửi phiếu báo hỏng thiết bị<br/>(Trạng thái: Mới tạo)"]
-    I --> I1["BQL tiếp nhận & phân công KTV"]
-    I1 --> I2["KTV xử lý: Đang xử lý -> Hoàn thành<br/>(Kèm ghi chú kết quả)"]
+    I --> I1["BQL tiếp nhận, gọi thợ sửa<br/>(Đang xử lý)"]
+    I1 --> I2["Sửa xong: BQL chuyển Hoàn thành<br/>(Kèm ghi chú kết quả)"]
     I2 --> I3["Gửi thông báo hoàn tất cho SV"]
 
     G --> J["Yêu cầu Chuyển phòng"]
@@ -74,13 +72,12 @@ flowchart TD
 
 ### Luồng 1: Xác thực, Điều hướng theo vai trò & Hồ sơ tài khoản
 
-- **Tác nhân**: Tất cả vai trò (`ADMIN`, `TECHNICIAN`, `STUDENT`).
+- **Tác nhân**: Cả hai vai trò (`ADMIN`, `STUDENT`).
 - **Luồng xử lý**:
-  1. Cả ba vai trò đăng nhập bằng Google. Worker xác minh chữ ký, nơi phát hành, ứng dụng nhận, hạn, email và mã ngẫu nhiên của lượt đăng nhập.
+  1. Cả hai vai trò đăng nhập bằng Google. Worker xác minh chữ ký, nơi phát hành, ứng dụng nhận, hạn, email và mã ngẫu nhiên của lượt đăng nhập.
   2. Tra cứu bằng Google sub. Khi liên kết lần đầu, chỉ dùng email Gmail hoặc Google Workspace đã xác minh để nhận tài khoản cấp trước. Giữ nguyên vai trò hiện có. Người mới nhận STUDENT và cần đối chiếu mã sinh viên trước khi đăng ký nội trú.
   3. Giao diện lấy phiên qua `/api/auth/me` và điều hướng theo vai trò.
      - `ADMIN` -> `/admin/dashboard`
-     - `TECHNICIAN` -> `/technician/maintenance`
      - `STUDENT` -> `/student/portal`
   4. `ProtectedRoute` chặn mọi thao tác gõ trực tiếp URL thuộc vai trò khác (chuyển hướng về trang mặc định hoặc trang `403`).
   5. Email định danh chỉ đọc. Không lưu mật khẩu hoặc quyền truy cập trong trình duyệt.
@@ -194,24 +191,25 @@ Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ng
 
 ### Luồng 6: Xử lý sự cố phòng ở / Yêu cầu bảo trì
 
-- **Tác nhân**: Sinh viên (`STUDENT`), Ban quản lý (`ADMIN`), Kỹ thuật viên (`TECHNICIAN`).
+- **Tác nhân**: Sinh viên (`STUDENT`), Ban quản lý (`ADMIN`). Thợ sửa do ban quản lý tự liên hệ, không có tài khoản trong hệ thống.
 - **Vòng đời trạng thái phiếu bảo trì**:
 
 ```mermaid
 stateDiagram-v2
     [*] --> MoiTao: SV gửi phiếu báo hỏng thiết bị phòng đang ở
-    MoiTao --> DaPhanCong: BQL tiếp nhận & phân công Kỹ thuật viên
-    DaPhanCong --> DangXuLy: KTV bắt đầu sửa chữa
-    DangXuLy --> HoanThanh: KTV hoàn tất + nhập ghi chú kết quả
+    MoiTao --> DangXuLy: BQL tiếp nhận và gọi thợ sửa
+    DangXuLy --> HoanThanh: Sửa xong, BQL có thể ghi kết quả
+    MoiTao --> DaHuy: BQL hủy kèm lý do
+    DangXuLy --> DaHuy: BQL hủy kèm lý do
     HoanThanh --> [*]: Hệ thống tự gửi thông báo cho SV
+    DaHuy --> [*]
 ```
 
 - **Quy tắc nghiệp vụ**:
   - Khi tạo phiếu, người báo chọn một trong hai **Loại sự cố**. **Sự cố chung** được chọn sẵn (ví dụ quạt trần hỏng). Với **Sự cố riêng** (ví dụ hỏng khóa tủ cá nhân), chỉ người báo được xem trong nhóm sinh viên. Người báo giữ quyền sở hữu kể cả khi chuyển phòng.
   - Sinh viên khác chỉ được đọc thông tin sự cố chung, tiến độ và kết quả nếu đang ở đúng phòng của phiếu và phiếu được chia sẻ. Không hiển thị thông tin cá nhân người báo. Khi chuyển ra ngoài, người xem mất quyền này. Không cho phép sửa phiếu của người khác.
   - Sinh viên chỉ được gửi phiếu báo hỏng cho **phòng mình đang lưu trú** (nhập tiêu đề, mô tả sự cố, thiết bị hỏng).
-  - BQL tiếp nhận phiếu `Mới tạo` và gán cho một tài khoản có role `TECHNICIAN`.
-  - Kỹ thuật viên chỉ thấy và chỉ được cập nhật trạng thái các phiếu **được phân công cho chính mình** (`Đang xử lý` -> `Hoàn thành` kèm `ghi chú kết quả`).
+  - Chỉ BQL đổi trạng thái phiếu: tiếp nhận phiếu `Mới tạo` thì chuyển `Đang xử lý`, sửa xong thì chuyển `Hoàn thành`, `ghi chú kết quả` không bắt buộc. Phiếu trùng, thiết bị vẫn hoạt động hoặc không thuộc KTX thì chuyển `Đã hủy`; chọn `Lý do khác` thì phải ghi lý do. Phiếu `Hoàn thành` hoặc `Đã hủy` không đổi trạng thái được nữa.
   - Khi phiếu chuyển sang `Hoàn thành`, hệ thống **tự động gửi thông báo** đến Sinh viên đã gửi yêu cầu.
 
 ---
@@ -223,15 +221,14 @@ stateDiagram-v2
 - Các sự kiện tự động sinh thông báo:
   1. Đơn đăng ký nội trú đổi trạng thái (`Đã duyệt` / `Từ chối`) -> gửi tới **Sinh viên**.
   2. Hóa đơn mới được phát hành -> gửi tới **Sinh viên**.
-  3. Yêu cầu bảo trì được phân công -> gửi tới **Kỹ thuật viên**.
-  4. Yêu cầu bảo trì chuyển sang `Hoàn thành` -> gửi tới **Sinh viên**.
+  3. Yêu cầu bảo trì chuyển sang `Hoàn thành` -> gửi tới **Sinh viên**.
 - Người dùng bấm vào thông báo sẽ cập nhật trạng thái `chưa đọc` -> `đã đọc`.
 
 #### 7.2. Dashboard vận hành (`ADMIN`)
 Hiển thị thẻ thống kê nhanh và biểu đồ theo Tòa nhà / Kỳ:
 - Tỷ lệ giường: `Trống` / `Đang ở` / `Đang bảo trì`.
 - Số lượng **đơn đăng ký chờ duyệt**.
-- Số lượng **sự cố bảo trì chưa xử lý** (`Mới tạo` + `Đã phân công` + `Đang xử lý`).
+- Số lượng **sự cố bảo trì chưa xử lý** (`Mới tạo` + `Đang xử lý`).
 - **Tổng công nợ** chưa thu theo tòa hoặc theo kỳ.
 
 #### 7.3. Cổng sinh viên (`STUDENT`)

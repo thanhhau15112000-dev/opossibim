@@ -1,6 +1,6 @@
 # Opossibim · Quản lý ký túc xá
 
-Một ứng dụng React phục vụ ban quản lý, sinh viên và kỹ thuật viên. Cloudflare Workers phân phối giao diện và chạy Express tại `/api`. Worker xác minh phiên Google lưu trong D1 và đọc vai trò trong D1.
+Một ứng dụng React phục vụ ban quản lý và sinh viên. Cloudflare Workers phân phối giao diện và chạy Express tại `/api`. Worker xác minh phiên Google lưu trong D1 và đọc vai trò trong D1.
 
 ## Chạy thử
 

@@ -14,8 +14,6 @@ export function getDefaultRouteForRole(role: UserRole): string {
   switch (role) {
     case USER_ROLES.ADMIN:
       return '/admin/dashboard';
-    case USER_ROLES.TECHNICIAN:
-      return '/technician/maintenance';
     case USER_ROLES.STUDENT:
       return '/student/portal';
     default:
