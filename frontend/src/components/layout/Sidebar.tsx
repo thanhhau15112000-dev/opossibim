@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BRAND_LOGO } from '../../assets';
@@ -38,6 +38,31 @@ export function Sidebar<T extends string>({
   mobileOpen = false,
 }: SidebarProps<T>) {
   const { t } = useTranslation();
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+
+  // One pill slides to the active item instead of each item painting its own background.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const pill = indicatorRef.current;
+    if (!nav || !pill) return;
+    const place = () => {
+      const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      pill.hidden = !current;
+      if (!current) return;
+      pill.style.setProperty('--pill-y', `${current.offsetTop}px`);
+      pill.style.setProperty('--pill-h', `${current.offsetHeight}px`);
+    };
+    place();
+    // Animate only moves after the first placement, so the pill does not fly in on load.
+    const frame = requestAnimationFrame(() => { pill.dataset.ready = 'true'; });
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [activeId, items]);
 
   return (
     <aside className={`app-sidebar ${mobileOpen ? 'app-sidebar--open' : ''}`}>
@@ -49,7 +74,8 @@ export function Sidebar<T extends string>({
           <span className="app-sidebar__brand-name">{brandName}</span>
         </div>
 
-        <nav className="app-sidebar__nav" aria-label={t('nav.ariaLabel')}>
+        <nav ref={navRef} className="app-sidebar__nav" aria-label={t('nav.ariaLabel')}>
+          <span ref={indicatorRef} className="app-sidebar__pill" aria-hidden="true" hidden />
           {items.map((item) => {
             const active = item.id === activeId;
             return (
