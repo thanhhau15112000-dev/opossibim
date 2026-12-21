@@ -1,15 +1,7 @@
-export type NavSection =
-  | 'dashboard'
-  | 'residents'
-  | 'rooms'
-  | 'registrations'
-  | 'billing'
-  | 'maintenance'
-  | 'notices'
-  | 'settings';
-
 export type StayStatus = 'staying' | 'pending_checkin' | 'checked_out';
-export type InvoiceStatus = 'paid' | 'partial' | 'unpaid';
+/** An invoice is settled in full once, so it is either unpaid or paid. */
+export type InvoiceStatus = 'paid' | 'unpaid';
+export type PaymentMethod = 'BANK' | 'CASH';
 export type RoomStatus = 'available' | 'full' | 'maintenance';
 export type RoomFilter = 'all' | RoomStatus;
 export type MaintenanceStatus = 'new' | 'assigned' | 'in_progress' | 'completed';
@@ -44,7 +36,9 @@ export interface DormInvoice {
   ownerUserId?: string;
   id: string;
   invoiceCode: string;
+  /** Billing month, YYYY-MM. */
   period: string;
+  residentId: string;
   studentName: string;
   roomCode: string;
   roomFee: number;
@@ -53,9 +47,12 @@ export interface DormInvoice {
   waterOld: number;
   waterNew: number;
   totalAmount: number;
-  paidAmount: number;
+  /** YYYY-MM-DD */
   dueDate: string;
   status: InvoiceStatus;
+  paidVia?: PaymentMethod;
+  /** YYYY-MM-DD */
+  paidAt?: string;
 }
 
 export interface MaintenanceTicket {
@@ -96,8 +93,14 @@ export interface RoomDto {
   bedCount: number;
   occupiedBeds: number;
   maintenanceBeds: number;
+  /** 1 when the whole room is closed for maintenance, whatever its beds. */
+  roomMaintenance: number;
   status: RoomState;
+  /** Each bed's state in bed-code order; consecutive pairs form one bunk bed. */
+  beds: BedStatus[];
 }
+
+export type BedStatus = 'occupied' | 'free' | 'maintenance';
 
 export interface BedDto {
   id: string;
@@ -107,8 +110,31 @@ export interface BedDto {
   registrationId: string | null;
   studentCode: string | null;
   studentName: string | null;
+  faculty: string | null;
+  phone: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
   checkIn: string | null;
   monthlyPrice: number | null;
+}
+
+/** A bed of the student's own room: roommates carry public fields only. */
+export interface RoommateBedDto {
+  id: string;
+  bedCode: string;
+  maintenance: number;
+  studentName: string | null;
+  faculty: string | null;
+  mine: number;
+}
+
+export interface MyRoomDto {
+  roomId: string;
+  roomCode: string;
+  buildingCode: string;
+  floor: number;
+  roomType: string;
+  beds: RoommateBedDto[];
 }
 
 export interface AvailableBedDto {
@@ -128,12 +154,18 @@ export interface RegistrationDto {
   studentCode: string;
   studentName: string;
   gender: Gender | null;
+  faculty: string | null;
+  phone: string | null;
   buildingId: string;
   buildingCode: string;
   desiredRoomType: string;
   semester: string;
+  priorityGroup: PriorityGroup;
+  note: string | null;
   status: RegistrationState;
   rejectReason: string | null;
+  /** The reviewer's note sent with an approval. */
+  reviewNote: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
   needsBed: number;
@@ -166,6 +198,8 @@ export interface NotificationDto {
   id: string;
   type: string;
   message: string;
+  /** Free text from the sender, shown under the translated sentence. */
+  note: string | null;
   reference: string | null;
   createdAt: string;
   readAt: string | null;
@@ -180,7 +214,20 @@ export interface StudentProfile {
   emergencyPhone: string | null;
 }
 
+export type PriorityGroup = 'NONE' | 'POLICY' | 'POOR' | 'ETHNIC_REMOTE' | 'ORPHAN_DISABLED';
+export const priorityGroups: PriorityGroup[] = ['NONE', 'POLICY', 'POOR', 'ETHNIC_REMOTE', 'ORPHAN_DISABLED'];
+
+/** One room type a student may ask for in a building: price and size ranges, and beds open right now. */
+export interface RoomTypeOption {
+  type: string;
+  priceFrom: number;
+  priceTo: number;
+  capacityFrom: number;
+  capacityTo: number;
+  freeBeds: number;
+}
+
 export interface RegistrationOptions {
-  semesters: string[];
-  buildings: { id: string; code: string; name: string; roomTypes: string[] }[];
+  semesters: { code: string; start: string; end: string }[];
+  buildings: { id: string; code: string; name: string; roomTypes: RoomTypeOption[] }[];
 }

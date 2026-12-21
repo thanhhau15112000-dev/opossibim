@@ -85,10 +85,14 @@ erDiagram
         uuid building_id FK
         string desired_room_type
         string semester
+        string priority_group "NONE, POLICY, POOR, ETHNIC_REMOTE, ORPHAN_DISABLED"
+        string note "nullable, tối đa 300 ký tự"
+        datetime submitted_at
         string status
         uuid reviewed_by_id FK "nullable"
         datetime reviewed_at "nullable"
         string reject_reason "nullable"
+        string review_note "nullable, ghi chú khi duyệt"
     }
     stays {
         uuid id PK
@@ -180,6 +184,7 @@ erDiagram
         uuid user_id FK
         string type
         string message
+        string note "nullable, ghi chú của người gửi"
         string reference "nullable"
         datetime created_at
         datetime read_at "nullable"

@@ -30,21 +30,6 @@
   background: linear-gradient(135deg, var(--color-wash-danger) 0%, var(--color-bg-surface) 64%);
 }
 
-.ui-card--accent-success .ui-stat-card__label {
-  color: var(--color-status-success-text);
-  font-weight: 500;
-}
-
-.ui-card--accent-warning .ui-stat-card__label {
-  color: var(--color-status-warning-text);
-  font-weight: 500;
-}
-
-.ui-card--accent-danger .ui-stat-card__label {
-  color: var(--color-status-danger-text);
-  font-weight: 500;
-}
-
 /* Button */
 .ui-btn {
   display: inline-flex;
@@ -328,67 +313,6 @@
   border-color: var(--color-border-default);
 }
 
-/* StatCard */
-.ui-stat-card {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ui-stat-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ui-stat-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ui-stat-card__icon--blue {
-  background: var(--color-bg-brand-soft);
-  color: var(--color-brand-primary);
-}
-
-.ui-stat-card__icon--indigo {
-  background: var(--color-status-indigo-bg);
-  color: var(--color-status-indigo-text);
-}
-
-.ui-stat-card__icon--green {
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-text);
-}
-
-.ui-stat-card__icon--amber {
-  background: var(--color-status-warning-bg);
-  color: var(--color-status-warning-text);
-}
-
-.ui-stat-card__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ui-stat-card__label {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.ui-stat-card__value {
-  font-size: 26px;
-  line-height: 32px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
 /* SegmentedTabs */
 .ui-segmented {
   display: inline-flex;
@@ -448,12 +372,6 @@
   font-weight: 600;
 }
 
-.ui-table--uppercase thead th {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .ui-table--title thead th {
   font-size: 12px;
 }
@@ -470,6 +388,79 @@
 
 .ui-table tbody tr:hover {
   background: var(--color-bg-hover);
+}
+
+.ui-table__cell--end {
+  text-align: right;
+}
+
+/* Narrow screens: one card per row, header text moves into each cell as a label. */
+@media (max-width: 860px) {
+  .ui-table thead {
+    display: none;
+  }
+
+  .ui-table,
+  .ui-table tbody,
+  .ui-table tbody tr,
+  .ui-table tbody td {
+    display: block;
+    width: 100%;
+  }
+
+  .ui-table tbody tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .ui-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .ui-table tbody tr:hover {
+    background: none;
+  }
+
+  .ui-table tbody td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: none;
+    text-align: left;
+  }
+
+  .ui-table tbody td::before {
+    content: attr(data-label);
+    padding-top: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  /* Actions span the card and sit at its foot. */
+  .ui-table tbody td.ui-table__cell--end {
+    grid-template-columns: 1fr;
+    padding-top: 10px;
+  }
+
+  .ui-table tbody td.ui-table__cell--end::before {
+    content: none;
+  }
+
+  .ui-table tbody td.ui-table__cell--end > * {
+    justify-self: end;
+  }
+
+  .ui-table tbody td[colspan] {
+    display: block;
+  }
+
+  .ui-table tbody td[colspan]::before {
+    content: none;
+  }
 }
 
 .ui-table__footer {
@@ -657,4 +648,10 @@
 .ui-connection-banner__msg {
   font-size: 12px;
   opacity: 0.92;
+}
+
+.ui-modal__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }

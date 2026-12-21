@@ -11,6 +11,11 @@ export function formatDate(value: string | null | undefined) {
   return d && m && y ? `${d}/${m}/${y}` : value;
 }
 
+/** Whole days from a UTC timestamp to today, both counted on Vietnam's calendar. */
+export function daysSinceVn(value: string) {
+  return Math.round((Date.parse(todayVn()) - Date.parse(vnDate.format(new Date(value)))) / 86_400_000);
+}
+
 export const formatMoney = (amount: number) => `${amount.toLocaleString('vi-VN')}đ`;
 
 /** Prefixes values a spreadsheet would run as a formula (=, +, -, @) so CSV exports stay data. */

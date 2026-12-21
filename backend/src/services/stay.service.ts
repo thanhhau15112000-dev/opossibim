@@ -41,12 +41,35 @@ export function createStayService(db: D1Database) {
       if (!room) throw new HttpError(404);
       const { results } = await db.prepare(`
         SELECT b.id, b.bed_code AS bedCode, b.maintenance, s.id AS stayId, s.registration_id AS registrationId,
-          st.student_code AS studentCode, u.full_name AS studentName, s.check_in AS checkIn,
+          st.student_code AS studentCode, u.full_name AS studentName, st.faculty, u.phone,
+          st.emergency_name AS emergencyName, st.emergency_phone AS emergencyPhone, s.check_in AS checkIn,
           s.monthly_price AS monthlyPrice
         FROM beds b LEFT JOIN stays s ON s.bed_id=b.id AND s.status='ACTIVE'
         LEFT JOIN students st ON st.id=s.student_id LEFT JOIN users u ON u.id=st.user_id
         WHERE b.room_id=? ORDER BY b.bed_code`).bind(roomId).all();
       return results;
+    },
+
+    /**
+     * The room of the student's active stay. Roommates are shown by name and faculty only:
+     * student code, phone and emergency contact stay with the ADMIN views.
+     */
+    async myRoom(userId: string) {
+      const room = await db.prepare(`
+        SELECT r.id AS roomId, r.room_code AS roomCode, t.code AS buildingCode, r.floor, r.room_type AS roomType,
+          b.id AS myBedId
+        FROM stays s JOIN students st ON st.id=s.student_id JOIN beds b ON b.id=s.bed_id
+        JOIN rooms r ON r.id=b.room_id JOIN buildings t ON t.id=r.building_id
+        WHERE st.user_id=? AND s.status='ACTIVE'`).bind(userId)
+        .first<{ roomId: string; roomCode: string; buildingCode: string; floor: number; roomType: string; myBedId: string }>();
+      if (!room) return null;
+      const { results } = await db.prepare(`
+        SELECT b.id, b.bed_code AS bedCode, b.maintenance, u.full_name AS studentName, st.faculty
+        FROM beds b LEFT JOIN stays s ON s.bed_id=b.id AND s.status='ACTIVE'
+        LEFT JOIN students st ON st.id=s.student_id LEFT JOIN users u ON u.id=st.user_id
+        WHERE b.room_id=? ORDER BY b.bed_code`).bind(room.roomId).all<{ id: string }>();
+      const { myBedId, ...info } = room;
+      return { ...info, beds: results.map((bed) => ({ ...bed, mine: bed.id === myBedId ? 1 : 0 })) };
     },
 
     /** Free beds the application's student may take, applying the same rules as the valid_stay trigger. */
@@ -66,9 +89,16 @@ export function createStayService(db: D1Database) {
       return results;
     },
 
-    async setBedMaintenance(bedId: string, maintenance: boolean) {
-      const result = await db.prepare('UPDATE beds SET maintenance=? WHERE id=?').bind(maintenance ? 1 : 0, bedId).run();
-      if (!result.meta.changes) throw new HttpError(404);
+    /** Sets a bed's maintenance flag and, when given, its code; codes stay unique within the room. */
+    async updateBed(bedId: string, input: { maintenance: boolean; bedCode?: string }) {
+      try {
+        const result = await db.prepare('UPDATE beds SET maintenance=?, bed_code=COALESCE(?, bed_code) WHERE id=?')
+          .bind(input.maintenance ? 1 : 0, input.bedCode ?? null, bedId).run();
+        if (!result.meta.changes) throw new HttpError(404);
+      } catch (error) {
+        if (String(error).includes('UNIQUE constraint failed')) throw new HttpError(409, 'BED_EXISTS');
+        throw error;
+      }
     },
 
     /** ADMIN lists stays by status (ACTIVE by default); a student gets their own history. */

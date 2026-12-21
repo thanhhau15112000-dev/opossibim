@@ -1,668 +1,468 @@
 import { useMemo, useState } from 'react';
-import { useAutoAnimate } from '@formkit/auto-animate/react';
-import {
-  AlertTriangle,
-  BellRing,
-  CheckCircle2,
-  Clock,
-  Droplets,
-  Plus,
-  QrCode,
-  Zap,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   Badge,
   Button,
   Card,
+  DataTable,
   Input,
   Modal,
   SearchInput,
   SegmentedTabs,
   Select,
-  type BadgeTone,
+  type TableColumn,
 } from '../components/ui';
 import { ELECTRIC_UNIT_PRICE, WATER_UNIT_PRICE } from '../data/mockData';
-import type { DormInvoice, InvoiceStatus, Resident } from '../types/dorm';
+import { formatDate, formatMoney, todayVn } from '../lib/format';
+import type { DormInvoice, Resident } from '../types/dorm';
 import './features.css';
 
 export interface BillingViewProps {
   invoices: DormInvoice[];
   residents: Resident[];
   onCreateInvoice: (invoice: Omit<DormInvoice, 'id'>) => void;
-  onSendReminder?: (invoice: DormInvoice) => void;
+  onRecordCash: (id: string) => void;
 }
 
-type BillingFilter = 'all' | 'debt' | 'paid';
+type StatusFilter = 'unpaid' | 'paid' | 'all';
 
-const invoiceToneMap: Record<InvoiceStatus, BadgeTone> = {
-  paid: 'success',
-  partial: 'warning',
-  unpaid: 'danger',
-};
+/** YYYY-MM shown as mm/yyyy. */
+const monthLabel = (period: string) => period.split('-').reverse().join('/');
 
-const formatVnd = (amount: number) => `${amount.toLocaleString('vi-VN')}đ`;
+/** The month before the one that contains `day` (YYYY-MM-DD), as YYYY-MM. */
+function previousMonth(day: string) {
+  const [y, m] = day.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
 
+/** Invoices for a month fall due on the 15th of the next month. */
+function dueDateFor(period: string) {
+  const [y, m] = period.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01-15` : `${y}-${String(m + 1).padStart(2, '0')}-15`;
+}
 
-export function BillingView({
-  invoices,
-  residents,
-  onCreateInvoice,
-  onSendReminder,
-}: BillingViewProps) {
+const isOverdue = (inv: DormInvoice, today: string) => inv.status === 'unpaid' && inv.dueDate < today;
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+const utilityCost = (inv: Pick<DormInvoice, 'electricOld' | 'electricNew' | 'waterOld' | 'waterNew'>) => ({
+  electric: Math.max(0, inv.electricNew - inv.electricOld) * ELECTRIC_UNIT_PRICE,
+  water: Math.max(0, inv.waterNew - inv.waterOld) * WATER_UNIT_PRICE,
+});
+
+/** ADMIN fees: issue monthly invoices, see who still owes, record cash taken at the office. */
+export function BillingView({ invoices, residents, onCreateInvoice, onRecordCash }: BillingViewProps) {
   const { t } = useTranslation();
-  const [tbodyRef] = useAutoAnimate<HTMLTableSectionElement>({ duration: 220 });
+  const today = todayVn();
 
-  // Filters & search
-  const [searchQuery, setSearchQuery] = useState('');
-  const [periodFilter, setPeriodFilter] = useState<string>('all');
-  const [billingFilter, setBillingFilter] = useState<BillingFilter>('all');
-
-  // Detail & VietQR Payment Modal
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  // Create Invoice Modal
-  const [createOpen, setCreateOpen] = useState(false);
-  const [selectedResidentId, setSelectedResidentId] = useState<string>('manual');
-  const [studentName, setStudentName] = useState('');
-  const [roomCode, setRoomCode] = useState('A-102');
-  const [period, setPeriod] = useState('12/2026');
-  const [roomFee, setRoomFee] = useState('800000');
-  const [electricOld, setElectricOld] = useState('100');
-  const [electricNew, setElectricNew] = useState('125');
-  const [waterOld, setWaterOld] = useState('20');
-  const [waterNew, setWaterNew] = useState('24');
-
-  const selected = useMemo(
-    () => invoices.find((inv) => inv.id === selectedId) ?? null,
-    [invoices, selectedId],
+  const periods = useMemo(
+    () => [...new Set([previousMonth(today), ...invoices.map((i) => i.period)])].sort().reverse(),
+    [invoices, today],
   );
+  const [period, setPeriod] = useState(periods[0]);
+  const [status, setStatus] = useState<StatusFilter>('unpaid');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
-  // Period dropdown options
-  const periodOptions = useMemo(() => {
-    const unique = Array.from(new Set(['12/2026', '11/2026', ...invoices.map((i) => i.period)]));
-    return [
-      { value: 'all', label: t('billing.allPeriods') },
-      ...unique.map((p) => ({ value: p, label: `${t('billing.periodPrefix')} ${p}` })),
-    ];
-  }, [invoices, t]);
+  const inPeriod = useMemo(() => invoices.filter((i) => i.period === period), [invoices, period]);
 
-  // Financial KPIs
-  const kpis = useMemo(() => {
-    const totalBilled = invoices.reduce((sum, i) => sum + i.totalAmount, 0);
-    const totalCollected = invoices.reduce((sum, i) => sum + i.paidAmount, 0);
-    const partialPending = invoices
-      .filter((i) => i.status === 'partial')
-      .reduce((sum, i) => sum + Math.max(0, i.totalAmount - i.paidAmount), 0);
-    const totalOutstanding = invoices.reduce(
-      (sum, i) => sum + Math.max(0, i.totalAmount - i.paidAmount),
-      0,
-    );
-    const collectionPct =
-      totalBilled > 0 ? ((totalCollected / totalBilled) * 100).toFixed(1) : '0.0';
-    const debtCount = invoices.filter((i) => i.status !== 'paid').length;
-    const partialCount = invoices.filter((i) => i.status === 'partial').length;
-
+  const sum = useMemo(() => {
+    const unpaid = inPeriod.filter((i) => i.status === 'unpaid');
+    const add = (list: DormInvoice[]) => list.reduce((s, i) => s + i.totalAmount, 0);
     return {
-      totalCollected,
-      partialPending,
-      totalOutstanding,
-      collectionPct,
-      debtCount,
-      partialCount,
+      billed: add(inPeriod),
+      collected: add(inPeriod.filter((i) => i.status === 'paid')),
+      outstanding: add(unpaid),
+      paidCount: inPeriod.length - unpaid.length,
+      unpaidCount: unpaid.length,
+      overdueCount: unpaid.filter((i) => isOverdue(i, today)).length,
     };
-  }, [invoices]);
+  }, [inPeriod, today]);
 
-  const visibleInvoices = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return invoices.filter((inv) => {
-      if (periodFilter !== 'all' && inv.period !== periodFilter) return false;
-      if (billingFilter === 'debt' && inv.status === 'paid') return false;
-      if (billingFilter === 'paid' && inv.status !== 'paid') return false;
-      if (!q) return true;
-      return (
-        inv.studentName.toLowerCase().includes(q) ||
-        inv.invoiceCode.toLowerCase().includes(q) ||
-        inv.roomCode.toLowerCase().includes(q)
-      );
-    });
-  }, [invoices, periodFilter, billingFilter, searchQuery]);
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return inPeriod
+      .filter((i) => status === 'all' || i.status === status)
+      .filter((i) => !q || [i.studentName, i.roomCode, i.invoiceCode].some((v) => v.toLowerCase().includes(q)))
+      .sort((a, b) => Number(isOverdue(b, today)) - Number(isOverdue(a, today)) || a.roomCode.localeCompare(b.roomCode));
+  }, [inPeriod, status, query, today]);
 
-  // Real-time invoice preview calculation
-  const liveCalc = useMemo(() => {
-    const rFee = Math.max(0, Number(roomFee) || 0);
-    const eOld = Number(electricOld) || 0;
-    const eNew = Number(electricNew) || 0;
-    const wOld = Number(waterOld) || 0;
-    const wNew = Number(waterNew) || 0;
+  const selected = invoices.find((i) => i.id === selectedId) ?? null;
 
-    const electricInvalid = eNew < eOld;
-    const waterInvalid = wNew < wOld;
-    const electricUsage = Math.max(0, eNew - eOld);
-    const waterUsage = Math.max(0, wNew - wOld);
-    const electricFee = electricUsage * ELECTRIC_UNIT_PRICE;
-    const waterFee = waterUsage * WATER_UNIT_PRICE;
-    const total = rFee + electricFee + waterFee;
+  const columns: TableColumn<DormInvoice>[] = [
+    {
+      key: 'student',
+      header: t('billing.colStudent'),
+      render: (inv) => (
+        <div className="stack-col">
+          <span className="cell-primary">{inv.studentName}</span>
+          <span className="cell-sub">{t('billing.roomValue', { code: inv.roomCode })}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'code',
+      header: t('billing.colInvoice'),
+      render: (inv) => <span className="bill-code">{inv.invoiceCode}</span>,
+    },
+    {
+      key: 'amount',
+      header: t('billing.colAmount'),
+      render: (inv) => <span className="cell-primary tabular-nums">{formatMoney(inv.totalAmount)}</span>,
+    },
+    {
+      key: 'status',
+      header: t('billing.colStatus'),
+      render: (inv) => <InvoiceState invoice={inv} today={today} />,
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: (inv) => (
+        <div className="table-action-group">
+          {inv.status === 'unpaid' && (
+            <Button size="sm" variant="outline" onClick={() => setSelectedId(inv.id)}>
+              {t('billing.collectCash')}
+            </Button>
+          )}
+          <button type="button" className="text-link-btn" onClick={() => setSelectedId(inv.id)}>
+            {t('common.view')}
+          </button>
+        </div>
+      ),
+    },
+  ];
 
-    return {
-      rFee,
-      electricUsage,
-      waterUsage,
-      electricFee,
-      waterFee,
-      total,
-      electricInvalid,
-      waterInvalid,
-      hasError: electricInvalid || waterInvalid,
-    };
-  }, [roomFee, electricOld, electricNew, waterOld, waterNew]);
-
-  const handleSelectResidentForInvoice = (resId: string) => {
-    setSelectedResidentId(resId);
-    if (resId === 'manual') return;
-    const found = residents.find((r) => r.id === resId);
-    if (!found) return;
-    setStudentName(found.name);
-    setRoomCode(found.roomCode);
-
-    // Auto-fill old meter readings from latest invoice of same room
-    const latestRoomInvoice = invoices.find((inv) => inv.roomCode === found.roomCode);
-    if (latestRoomInvoice) {
-      setRoomFee(String(latestRoomInvoice.roomFee));
-      setElectricOld(String(latestRoomInvoice.electricNew));
-      setElectricNew(String(latestRoomInvoice.electricNew + 20));
-      setWaterOld(String(latestRoomInvoice.waterNew));
-      setWaterNew(String(latestRoomInvoice.waterNew + 3));
-    }
-  };
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (liveCalc.hasError) {
-      toast.error(t('billing.errorIndex'));
-      return;
-    }
-
-    const code = `KTX-${period.replace('/', '')}-${String(invoices.length + 1).padStart(3, '0')}`;
-    onCreateInvoice({
-      invoiceCode: code,
-      period,
-      studentName: studentName.trim() || t('billing.defaultResident'),
-      roomCode: roomCode.trim(),
-      roomFee: liveCalc.rFee,
-      electricOld: Number(electricOld) || 0,
-      electricNew: Number(electricNew) || 0,
-      waterOld: Number(waterOld) || 0,
-      waterNew: Number(waterNew) || 0,
-      totalAmount: liveCalc.total,
-      paidAmount: 0,
-      dueDate: '25/12/2026',
-      status: 'unpaid',
-    });
-
-    toast.success(
-      t('billing.toastCreated', { code, amount: formatVnd(liveCalc.total) }),
-    );
-    setStudentName('');
-    setSelectedResidentId('manual');
-    setCreateOpen(false);
-  };
-
-  const handleOpenDetail = (inv: DormInvoice) => {
-    setSelectedId(inv.id);
-  };
-
-  const handleSendReminderClick = () => {
-    if (!selected) return;
-    onSendReminder?.(selected);
-    toast.info(
-      t('billing.toastReminderSent', {
-        name: selected.studentName,
-        code: selected.invoiceCode,
-      }),
-    );
+  const recordCash = (inv: DormInvoice) => {
+    onRecordCash(inv.id);
+    toast.success(t('billing.toastCash', { code: inv.invoiceCode }));
+    setSelectedId(null);
   };
 
   return (
-    <>
-      {/* 3 Crisp Fintech KPI Cards */}
-      <div className="kpi-grid kpi-grid--3">
-        <Card className="fintech-kpi fintech-kpi--success">
-          <div className="fintech-kpi__top">
-            <span className="fintech-kpi__label">{t('billing.collected')}</span>
-            <span className="fintech-kpi__icon fintech-kpi__icon--success">
-              <CheckCircle2 size={18} />
-            </span>
+    <div className="bill">
+      <Card className="dash-todo bill-summary">
+        <button type="button" className="dash-todo__cell" onClick={() => setStatus('all')}>
+          <span className="dash-todo__label">{t('billing.toDate')}</span>
+          <span className="dash-todo__value bill-summary__value">{formatMoney(sum.billed)}</span>
+          <span className="dash-todo__hint">{t('billing.invoiceCount', { count: inPeriod.length })}</span>
+        </button>
+        <button type="button" className="dash-todo__cell" onClick={() => setStatus('paid')}>
+          <span className="dash-todo__label">{t('billing.collected')}</span>
+          <span className="dash-todo__value bill-summary__value">{formatMoney(sum.collected)}</span>
+          <span className="dash-todo__hint">{t('billing.invoiceCount', { count: sum.paidCount })}</span>
+        </button>
+        <button type="button" className="dash-todo__cell" onClick={() => setStatus('unpaid')}>
+          <span className="dash-todo__label">{t('billing.outstanding')}</span>
+          <span className={`dash-todo__value bill-summary__value${sum.overdueCount ? ' is-due' : ''}`}>
+            {formatMoney(sum.outstanding)}
+          </span>
+          <span className="dash-todo__hint">
+            {sum.overdueCount
+              ? t('billing.outstandingHint', { count: sum.unpaidCount, overdue: sum.overdueCount })
+              : t('billing.invoiceCount', { count: sum.unpaidCount })}
+          </span>
+        </button>
+        {sum.billed > 0 && (
+          <div className="bill-summary__bar" aria-hidden="true">
+            <span style={{ width: `${(sum.collected / sum.billed) * 100}%` }} />
           </div>
-          <span className="fintech-kpi__value tabular-nums">
-            {formatVnd(kpis.totalCollected)}
-          </span>
-          <span className="fintech-kpi__sub tabular-nums">
-            {t('billing.collectionRate', { pct: kpis.collectionPct })}
-          </span>
-        </Card>
+        )}
+      </Card>
 
-        <Card className="fintech-kpi fintech-kpi--warning">
-          <div className="fintech-kpi__top">
-            <span className="fintech-kpi__label">{t('billing.partial')}</span>
-            <span className="fintech-kpi__icon fintech-kpi__icon--warning">
-              <Clock size={18} />
-            </span>
-          </div>
-          <span className="fintech-kpi__value tabular-nums">
-            {formatVnd(kpis.partialPending)}
-          </span>
-          <span className="fintech-kpi__sub tabular-nums">
-            {t('billing.partialCountSub', { count: kpis.partialCount })}
-          </span>
-        </Card>
-
-        <Card className="fintech-kpi fintech-kpi--danger">
-          <div className="fintech-kpi__top">
-            <span className="fintech-kpi__label">{t('billing.outstandingDebt')}</span>
-            <span className="fintech-kpi__icon fintech-kpi__icon--danger">
-              <AlertTriangle size={18} />
-            </span>
-          </div>
-          <span className="fintech-kpi__value tabular-nums">
-            {formatVnd(kpis.totalOutstanding)}
-          </span>
-          <span className="fintech-kpi__sub tabular-nums">
-            {t('billing.debtCountSub', { count: kpis.debtCount })}
-          </span>
-        </Card>
-      </div>
-
-      {/* Filter & Search Toolbar */}
-      <Card className="toolbar-card">
-        <div className="toolbar-actions">
-          <SearchInput
-            bordered
-            style={{ width: 280, maxWidth: '100%' }}
-            placeholder={t('billing.searchPlaceholder')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-
-          <Select
-            aria-label={t('billing.fieldPeriod')}
-            value={periodFilter}
-            onChange={(e) => setPeriodFilter(e.target.value)}
-            options={periodOptions}
-          />
-
-          <SegmentedTabs
-            value={billingFilter}
-            onChange={setBillingFilter}
-            options={[
-              { value: 'all', label: t('billing.filterAll') },
-              {
-                value: 'debt',
-                label: `${t('billing.filterDebt')} (${kpis.debtCount})`,
-              },
-              { value: 'paid', label: t('billing.filterPaid') },
-            ]}
-          />
-        </div>
-
-        <Button icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
+      <div className="bill-toolbar">
+        <SegmentedTabs
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'unpaid', label: t('billing.filterUnpaid', { count: sum.unpaidCount }) },
+            { value: 'paid', label: t('billing.filterPaid') },
+            { value: 'all', label: t('billing.filterAll') },
+          ]}
+        />
+        <Select
+          aria-label={t('billing.periodLabel')}
+          value={period}
+          onChange={(e) => setPeriod(e.target.value)}
+          options={periods.map((p) => ({ value: p, label: t('billing.periodValue', { value: monthLabel(p) }) }))}
+        />
+        <SearchInput
+          bordered
+          className="bill-toolbar__search"
+          placeholder={t('billing.searchPlaceholder')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Button className="bill-toolbar__create" icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
           {t('billing.createInvoice')}
         </Button>
-      </Card>
+      </div>
 
-      {/* Animated Invoices Table */}
-      <Card className="ui-table-card">
-        <div className="ui-table-scroll">
-          <table className="ui-table ui-table--title">
-            <thead>
-              <tr>
-                <th>{t('billing.colStudent')}</th>
-                <th>{t('billing.colInvoice')}</th>
-                <th>{t('billing.colUtility')}</th>
-                <th>{t('billing.colAmount')}</th>
-                <th>{t('billing.colStatus')}</th>
-                <th style={{ textAlign: 'right' }}>{t('billing.colAction')}</th>
-              </tr>
-            </thead>
-            <tbody ref={tbodyRef}>
-              {visibleInvoices.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: 36 }}>
-                    <span className="cell-sub">{t('common.empty')}</span>
-                  </td>
-                </tr>
-              ) : (
-                visibleInvoices.map((inv) => {
-                  const elecDelta = Math.max(0, inv.electricNew - inv.electricOld);
-                  const waterDelta = Math.max(0, inv.waterNew - inv.waterOld);
-                  const remaining = Math.max(0, inv.totalAmount - inv.paidAmount);
+      <DataTable columns={columns} rows={rows} getRowKey={(inv) => inv.id} />
 
-                  return (
-                    <tr key={inv.id}>
-                      <td>
-                        <div className="stack-col">
-                          <span className="cell-primary">{inv.studentName}</span>
-                          <span className="cell-sub tabular-nums">
-                            {t('billing.fieldRoom')} {inv.roomCode}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td>
-                        <div className="stack-col">
-                          <span className="cell-primary tabular-nums">
-                            {inv.invoiceCode}
-                          </span>
-                          <span className="cell-sub tabular-nums">
-                            {t('billing.periodPrefix')} {inv.period}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td>
-                        <div className="stack-col" style={{ gap: 5 }}>
-                          <div className="utility-reading-row tabular-nums">
-                            <span className="cell-sub">
-                              {inv.electricOld} → {inv.electricNew}
-                            </span>
-                            <span className="delta-pill delta-pill--elec">
-                              <Zap size={11} /> +{elecDelta} kWh
-                            </span>
-                          </div>
-                          <div className="utility-reading-row tabular-nums">
-                            <span className="cell-sub">
-                              {inv.waterOld} → {inv.waterNew}
-                            </span>
-                            <span className="delta-pill delta-pill--water">
-                              <Droplets size={11} /> +{waterDelta} m³
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td>
-                        <div className="stack-col">
-                          <span className="cell-primary tabular-nums">
-                            {formatVnd(inv.totalAmount)}
-                          </span>
-                          <span className="cell-sub tabular-nums">
-                            {t('billing.paidPrefix')}: {formatVnd(inv.paidAmount)}
-                          </span>
-                          {remaining > 0 && (
-                            <span className="deficit-text tabular-nums">
-                              {t('billing.remainingDebt')}: {formatVnd(remaining)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td>
-                        <Badge tone={invoiceToneMap[inv.status]}>
-                          <span
-                            className={`status-dot status-dot--${invoiceToneMap[inv.status]}`}
-                          />
-                          {t(`invoiceStatus.${inv.status}`)}
-                        </Badge>
-                      </td>
-
-                      <td style={{ textAlign: 'right' }}>
-                        <div className="table-action-group">
-                          {inv.status !== 'paid' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              icon={<QrCode size={14} />}
-                              onClick={() => handleOpenDetail(inv)}
-                            >
-                              VietQR
-                            </Button>
-                          )}
-                          <button
-                            type="button"
-                            className="text-link-btn"
-                            onClick={() => handleOpenDetail(inv)}
-                          >
-                            {t('common.view')}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* All-in-one Invoice Detail, Itemized Breakdown, VietQR & Partial/Full Payment Modal */}
       <Modal
         open={Boolean(selected)}
-        title={selected ? `${t('billing.detailTitle')} — ${selected.invoiceCode}` : ''}
+        title={selected?.invoiceCode ?? ''}
         onClose={() => setSelectedId(null)}
         footer={
           <>
-            <Button variant="outline" onClick={() => setSelectedId(null)}>
-              {t('common.close')}
-            </Button>
-            {selected && selected.status !== 'paid' && (
-              <>
-                <Button
-                  variant="secondary"
-                  icon={<BellRing size={14} />}
-                  onClick={handleSendReminderClick}
-                >
-                  {t('billing.sendReminder')}
-                </Button>
-              </>
+            <Button variant="outline" onClick={() => setSelectedId(null)}>{t('common.close')}</Button>
+            {selected?.status === 'unpaid' && (
+              <Button onClick={() => recordCash(selected)}>
+                {t('billing.confirmCash', { amount: formatMoney(selected.totalAmount) })}
+              </Button>
             )}
           </>
         }
       >
-        {selected && (() => {
-          const elecUsage = Math.max(0, selected.electricNew - selected.electricOld);
-          const waterUsage = Math.max(0, selected.waterNew - selected.waterOld);
-          const elecCost = elecUsage * ELECTRIC_UNIT_PRICE;
-          const waterCost = waterUsage * WATER_UNIT_PRICE;
-          const remaining = Math.max(0, selected.totalAmount - selected.paidAmount);
-
-          return (
-            <div className="form-grid">
-              {/* Itemized Breakdown */}
-              <div className="invoice-breakdown">
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">{t('billing.colStudent')}</span>
-                  <span className="cell-primary">
-                    {selected.studentName} • {t('billing.fieldRoom')} {selected.roomCode}
-                  </span>
-                </div>
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">{t('billing.roomFee')}</span>
-                  <span className="cell-primary tabular-nums">
-                    {formatVnd(selected.roomFee)}
-                  </span>
-                </div>
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">
-                    {t('billing.electricUsage', {
-                      old: selected.electricOld,
-                      new: selected.electricNew,
-                    })}{' '}
-                    (+{elecUsage} kWh)
-                  </span>
-                  <span className="cell-primary tabular-nums">{formatVnd(elecCost)}</span>
-                </div>
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">
-                    {t('billing.waterUsage', {
-                      old: selected.waterOld,
-                      new: selected.waterNew,
-                    })}{' '}
-                    (+{waterUsage} m³)
-                  </span>
-                  <span className="cell-primary tabular-nums">{formatVnd(waterCost)}</span>
-                </div>
-                <div className="invoice-breakdown__divider" />
-                <div className="invoice-breakdown__row invoice-breakdown__row--total">
-                  <span>{t('dashboard.seriesTotal')}</span>
-                  <span className="tabular-nums">{formatVnd(selected.totalAmount)}</span>
-                </div>
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">{t('billing.paidPrefix')}</span>
-                  <span className="cell-primary tabular-nums">
-                    {formatVnd(selected.paidAmount)}
-                  </span>
-                </div>
-                <div className="invoice-breakdown__row">
-                  <span className="cell-sub">{t('billing.remainingDebt')}</span>
-                  <span className="vietqr-meta__amount tabular-nums">
-                    {formatVnd(remaining)}
-                  </span>
-                </div>
-              </div>
-
-            </div>
-          );
-        })()}
+        {selected && <InvoiceDetail invoice={selected} today={today} />}
       </Modal>
 
-      {/* Smart Create Invoice Modal with Auto-fill Old Readings & Real-time Calculator */}
-      <Modal
-        open={createOpen}
-        title={t('billing.modalCreateTitle')}
-        onClose={() => setCreateOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              form="create-invoice-form"
-              disabled={liveCalc.hasError}
-            >
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        <form id="create-invoice-form" className="form-grid" onSubmit={handleCreate}>
+      {createOpen && (
+        <CreateInvoiceModal
+          invoices={invoices}
+          residents={residents}
+          periodOptions={[previousMonth(today), today.slice(0, 7)]}
+          onClose={() => setCreateOpen(false)}
+          onCreate={(invoice) => {
+            onCreateInvoice(invoice);
+            setPeriod(invoice.period);
+            setStatus('unpaid');
+            setCreateOpen(false);
+            toast.success(t('billing.toastCreated', { code: invoice.invoiceCode, amount: formatMoney(invoice.totalAmount) }));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Unpaid: due date, in red once it has passed. Paid: how and when. */
+function InvoiceState({ invoice, today }: { invoice: DormInvoice; today: string }) {
+  const { t } = useTranslation();
+  if (invoice.status === 'paid') {
+    return (
+      <div className="stack-col">
+        <Badge tone="success">{t('invoiceStatus.paid')}</Badge>
+        <span className="cell-sub">
+          {t('billing.paidOn', { method: t(`paymentMethod.${invoice.paidVia ?? 'BANK'}`), date: formatDate(invoice.paidAt) })}
+        </span>
+      </div>
+    );
+  }
+  const late = daysBetween(invoice.dueDate, today);
+  return (
+    <div className="stack-col">
+      <Badge tone={late > 0 ? 'danger' : 'warning'}>{t('invoiceStatus.unpaid')}</Badge>
+      <span className={late > 0 ? 'cell-sub bill-late' : 'cell-sub'}>
+        {late > 0 ? t('billing.overdueDays', { count: late }) : t('billing.dueOn', { date: formatDate(invoice.dueDate) })}
+      </span>
+    </div>
+  );
+}
+
+function InvoiceDetail({ invoice, today }: { invoice: DormInvoice; today: string }) {
+  const { t } = useTranslation();
+  const cost = utilityCost(invoice);
+  return (
+    <div className="bill-detail">
+      <div className="bill-detail__head">
+        <div className="stack-col">
+          <span className="cell-primary">{invoice.studentName}</span>
+          <span className="cell-sub">
+            {t('billing.roomValue', { code: invoice.roomCode })} · {t('billing.periodValue', { value: monthLabel(invoice.period) })}
+          </span>
+        </div>
+        <InvoiceState invoice={invoice} today={today} />
+      </div>
+      <dl className="bill-lines">
+        <div><dt>{t('billing.roomFee')}</dt><dd>{formatMoney(invoice.roomFee)}</dd></div>
+        <div>
+          <dt>{t('billing.electricLine', { old: invoice.electricOld, new: invoice.electricNew, usage: invoice.electricNew - invoice.electricOld })}</dt>
+          <dd>{formatMoney(cost.electric)}</dd>
+        </div>
+        <div>
+          <dt>{t('billing.waterLine', { old: invoice.waterOld, new: invoice.waterNew, usage: invoice.waterNew - invoice.waterOld })}</dt>
+          <dd>{formatMoney(cost.water)}</dd>
+        </div>
+        <div className="bill-lines__total"><dt>{t('billing.total')}</dt><dd>{formatMoney(invoice.totalAmount)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+interface CreateInvoiceModalProps {
+  invoices: DormInvoice[];
+  residents: Resident[];
+  periodOptions: string[];
+  onClose: () => void;
+  onCreate: (invoice: Omit<DormInvoice, 'id'>) => void;
+}
+
+/** Readings carry over from the room's last invoice, so only the new ones are typed in. */
+function CreateInvoiceModal({ invoices, residents, periodOptions, onClose, onCreate }: CreateInvoiceModalProps) {
+  const { t } = useTranslation();
+  const staying = residents.filter((r) => r.stayStatus === 'staying');
+  const [residentId, setResidentId] = useState('');
+  const [period, setPeriod] = useState(periodOptions[0]);
+  const [roomFee, setRoomFee] = useState('');
+  const [elecOld, setElecOld] = useState('');
+  const [elecNew, setElecNew] = useState('');
+  const [waterOld, setWaterOld] = useState('');
+  const [waterNew, setWaterNew] = useState('');
+
+  const resident = staying.find((r) => r.id === residentId);
+  const last = resident ? invoices.find((i) => i.roomCode === resident.roomCode) : undefined;
+
+  const pickResident = (id: string) => {
+    setResidentId(id);
+    const room = staying.find((r) => r.id === id)?.roomCode;
+    const prev = invoices.find((i) => i.roomCode === room);
+    setRoomFee(prev ? String(prev.roomFee) : '');
+    setElecOld(prev ? String(prev.electricNew) : '');
+    setWaterOld(prev ? String(prev.waterNew) : '');
+    setElecNew('');
+    setWaterNew('');
+  };
+
+  const nums = { fee: Number(roomFee), eOld: Number(elecOld), eNew: Number(elecNew), wOld: Number(waterOld), wNew: Number(waterNew) };
+  const duplicate = Boolean(resident) && invoices.some((i) => i.residentId === residentId && i.period === period);
+  const elecLow = elecNew !== '' && nums.eNew < nums.eOld;
+  const waterLow = waterNew !== '' && nums.wNew < nums.wOld;
+  const filled = [roomFee, elecOld, elecNew, waterOld, waterNew].every((v) => v !== '');
+  const cost = utilityCost({ electricOld: nums.eOld, electricNew: nums.eNew, waterOld: nums.wOld, waterNew: nums.wNew });
+  const totalAmount = filled ? nums.fee + cost.electric + cost.water : 0;
+  const nonNegative = Object.values(nums).every((n) => n >= 0);
+  const canSave = Boolean(resident) && filled && nonNegative && !duplicate && !elecLow && !waterLow;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resident || !canSave) return;
+    const seq = invoices.filter((i) => i.period === period).length + 1;
+    onCreate({
+      invoiceCode: `KTX-${period.replace('-', '')}-${String(seq).padStart(3, '0')}`,
+      period,
+      residentId: resident.id,
+      studentName: resident.name,
+      roomCode: resident.roomCode,
+      roomFee: nums.fee,
+      electricOld: nums.eOld,
+      electricNew: nums.eNew,
+      waterOld: nums.wOld,
+      waterNew: nums.wNew,
+      totalAmount,
+      dueDate: dueDateFor(period),
+      status: 'unpaid',
+    });
+  };
+
+  return (
+    <Modal
+      open
+      title={t('billing.modalCreateTitle')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" form="create-invoice-form" disabled={!canSave}>{t('common.save')}</Button>
+        </>
+      }
+    >
+      <form id="create-invoice-form" className="form-grid" onSubmit={submit}>
+        <div className="settings-grid-2">
           <Select
-            id="inv-pick-resident"
-            label={t('billing.quickPickResident')}
-            value={selectedResidentId}
-            onChange={(e) => handleSelectResidentForInvoice(e.target.value)}
+            id="inv-resident"
+            label={t('billing.fieldResident')}
+            value={residentId}
+            onChange={(e) => pickResident(e.target.value)}
+            required
             options={[
-              { value: 'manual', label: t('billing.manualEntry') },
-              ...residents
-                .filter((r) => r.stayStatus === 'staying')
-                .map((r) => ({
-                  value: r.id,
-                  label: `${r.name} • ${t('billing.fieldRoom')} ${r.roomCode}`,
-                })),
+              { value: '', label: t('billing.pickResident') },
+              ...staying.map((r) => ({ value: r.id, label: `${r.name} · ${r.roomCode}` })),
             ]}
           />
+          <Select
+            id="inv-period"
+            label={t('billing.periodLabel')}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            options={periodOptions.map((p) => ({ value: p, label: t('billing.periodValue', { value: monthLabel(p) }) }))}
+          />
+        </div>
+        {duplicate && <span className="field-error">{t('billing.errorDuplicate', { value: monthLabel(period) })}</span>}
 
-          <div className="settings-grid-2">
-            <Input
-              id="inv-student"
-              label={t('billing.fieldStudent')}
-              value={studentName}
-              onChange={(e) => setStudentName(e.target.value)}
-              required
-            />
-            <Input
-              id="inv-room"
-              label={t('billing.fieldRoom')}
-              value={roomCode}
-              onChange={(e) => setRoomCode(e.target.value)}
-              required
-            />
-          </div>
+        <Input
+          id="inv-room-fee"
+          type="number"
+          min={0}
+          step={50000}
+          label={t('billing.fieldRoomFee')}
+          value={roomFee}
+          onChange={(e) => setRoomFee(e.target.value)}
+          required
+        />
 
-          <div className="settings-grid-2">
-            <Input
-              id="inv-period"
-              label={t('billing.fieldPeriod')}
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-            />
-            <Input
-              id="inv-room-fee"
-              type="number"
-              min={0}
-              step={50000}
-              label={t('billing.fieldRoomFee')}
-              value={roomFee}
-              onChange={(e) => setRoomFee(e.target.value)}
-            />
-          </div>
+        <div className="settings-grid-2">
+          <ReadingField
+            id="inv-elec"
+            oldLabel={t('billing.fieldElecOld')}
+            newLabel={t('billing.fieldElecNew')}
+            carried={Boolean(last)}
+            oldValue={elecOld}
+            newValue={elecNew}
+            onOld={setElecOld}
+            onNew={setElecNew}
+            low={elecLow}
+          />
+          <ReadingField
+            id="inv-water"
+            oldLabel={t('billing.fieldWaterOld')}
+            newLabel={t('billing.fieldWaterNew')}
+            carried={Boolean(last)}
+            oldValue={waterOld}
+            newValue={waterNew}
+            onOld={setWaterOld}
+            onNew={setWaterNew}
+            low={waterLow}
+          />
+        </div>
 
-          <div className="settings-grid-2">
-            <Input
-              id="inv-elec-old"
-              type="number"
-              min={0}
-              label={t('billing.fieldElecOld')}
-              value={electricOld}
-              onChange={(e) => setElectricOld(e.target.value)}
-            />
-            <div className="stack-col">
-              <Input
-                id="inv-elec-new"
-                type="number"
-                min={0}
-                label={t('billing.fieldElecNew')}
-                value={electricNew}
-                onChange={(e) => setElectricNew(e.target.value)}
-              />
-              {liveCalc.electricInvalid && (
-                <span className="field-error">{t('billing.errorIndex')}</span>
-              )}
-            </div>
-          </div>
+        <div className="bill-lines__total bill-preview">
+          <span>{t('billing.total')}</span>
+          <span className="tabular-nums">{filled ? formatMoney(totalAmount) : '—'}</span>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
-          <div className="settings-grid-2">
-            <Input
-              id="inv-water-old"
-              type="number"
-              min={0}
-              label={t('billing.fieldWaterOld')}
-              value={waterOld}
-              onChange={(e) => setWaterOld(e.target.value)}
-            />
-            <div className="stack-col">
-              <Input
-                id="inv-water-new"
-                type="number"
-                min={0}
-                label={t('billing.fieldWaterNew')}
-                value={waterNew}
-                onChange={(e) => setWaterNew(e.target.value)}
-              />
-              {liveCalc.waterInvalid && (
-                <span className="field-error">{t('billing.errorIndex')}</span>
-              )}
-            </div>
-          </div>
+interface ReadingFieldProps {
+  id: string;
+  oldLabel: string;
+  newLabel: string;
+  carried: boolean;
+  oldValue: string;
+  newValue: string;
+  onOld: (v: string) => void;
+  onNew: (v: string) => void;
+  low: boolean;
+}
 
-          {/* Live Real-time Preview Box */}
-          <div className="invoice-preview-box">
-            <div className="invoice-breakdown__row">
-              <span className="cell-sub">
-                {t('billing.livePreviewBreakdown', {
-                  elec: liveCalc.electricUsage,
-                  water: liveCalc.waterUsage,
-                })}
-              </span>
-              <span className="invoice-preview-box__total tabular-nums">
-                {formatVnd(liveCalc.total)}
-              </span>
-            </div>
-          </div>
-        </form>
-      </Modal>
-    </>
+/** The first invoice of a room records the starting reading; later ones only take the new reading. */
+function ReadingField({ id, oldLabel, newLabel, carried, oldValue, newValue, onOld, onNew, low }: ReadingFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="stack-col">
+      {!carried && (
+        <Input id={`${id}-old`} type="number" min={0} label={oldLabel} value={oldValue} onChange={(e) => onOld(e.target.value)} required />
+      )}
+      <Input id={`${id}-new`} type="number" min={0} label={newLabel} value={newValue} onChange={(e) => onNew(e.target.value)} required />
+      {carried && <span className="cell-sub tabular-nums">{t('billing.lastReading', { value: oldValue })}</span>}
+      {low && <span className="field-error">{t('billing.errorIndex')}</span>}
+    </div>
   );
 }

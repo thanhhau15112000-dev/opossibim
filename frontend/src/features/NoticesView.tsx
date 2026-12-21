@@ -29,12 +29,14 @@ export function NoticesView({ onChanged }: { onChanged?: () => void }) {
   return (
     <>
       {failed && <ConnectionErrorBanner title={t('auth.apiOfflineTitle')} message={t('apiErrors.GENERIC')} retryLabel={t('auth.retryBtn')} onRetry={reload} />}
-      <div className="section-head section-head--flush">
-        <h2 className="section-title">{t('dorm.notices.unread', { count: unread })}</h2>
-        <Button variant="outline" icon={<CheckCheck size={15} />} disabled={unread === 0} onClick={() => void mark('/api/notifications/read-all')}>
-          {t('notices.markAllRead')}
-        </Button>
-      </div>
+      {unread > 0 && (
+        <div className="section-head section-head--flush">
+          <h2 className="section-title">{t('dorm.notices.unread', { count: unread })}</h2>
+          <Button variant="outline" icon={<CheckCheck size={15} />} onClick={() => void mark('/api/notifications/read-all')}>
+            {t('notices.markAllRead')}
+          </Button>
+        </div>
+      )}
       {!data || data.length === 0 ? (
         <EmptyState title={t('dorm.notices.empty')} />
       ) : (
@@ -46,6 +48,7 @@ export function NoticesView({ onChanged }: { onChanged?: () => void }) {
                   <span className={n.readAt ? 'cell-sub' : 'cell-primary'}>
                     {t(`dorm.notificationType.${n.type}`, { detail: n.message, defaultValue: n.message })}
                   </span>
+                  {n.note && <span className="notice-note">{t('dorm.notices.note', { note: n.note })}</span>}
                   <span className="cell-sub tabular-nums">{formatDate(n.createdAt)}</span>
                 </div>
                 {!n.readAt && (

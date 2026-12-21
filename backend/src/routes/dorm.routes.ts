@@ -29,13 +29,14 @@ export function bedRoutes(c: ReturnType<typeof createStayController>) {
   const router = Router();
   router.use(admin);
   router.get('/available', c.availableBeds);
-  router.patch('/:id', ...jsonBody, c.setBedMaintenance);
+  router.patch('/:id', ...jsonBody, c.updateBed);
   return router;
 }
 
 export function stayRoutes(c: ReturnType<typeof createStayController>) {
   const router = Router();
   router.get('/', requireRole('ADMIN', 'STUDENT'), c.list);
+  router.get('/my-room', student, c.myRoom);
   router.post('/check-in', admin, ...jsonBody, c.checkIn);
   router.post('/:id/transfer', admin, ...jsonBody, c.transfer);
   return router;

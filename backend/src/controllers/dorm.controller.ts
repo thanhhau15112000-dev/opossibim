@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import type { ZodType } from 'zod';
 import {
-  bedMaintenanceSchema, checkInSchema, createRegistrationSchema, rejectRegistrationSchema,
+  approveRegistrationSchema, checkInSchema, createRegistrationSchema, rejectRegistrationSchema, updateBedSchema,
   studentProfileSchema, transferSchema,
 } from '../models/dorm.model.js';
 import type { SessionUser } from '../models/user.model.js';
@@ -45,12 +45,13 @@ export function createRegistrationController(registrations: RegistrationService)
       res.status(201).json({ success: true, data });
     },
     async approve(req: Request, res: Response) {
-      await registrations.review(userOf(res).id, param(req), 'APPROVED', null);
+      const { note } = parse(approveRegistrationSchema, req.body);
+      await registrations.review(userOf(res).id, param(req), 'APPROVED', null, note);
       res.sendStatus(204);
     },
     async reject(req: Request, res: Response) {
       const { reason } = parse(rejectRegistrationSchema, req.body);
-      await registrations.review(userOf(res).id, param(req), 'REJECTED', reason);
+      await registrations.review(userOf(res).id, param(req), 'REJECTED', reason, null);
       res.sendStatus(204);
     },
   };
@@ -61,13 +62,16 @@ export function createStayController(stays: StayService) {
     async roomBeds(req: Request, res: Response) {
       res.json({ success: true, data: await stays.roomBeds(param(req)) });
     },
+    async myRoom(_req: Request, res: Response) {
+      res.json({ success: true, data: await stays.myRoom(userOf(res).id) });
+    },
     async availableBeds(req: Request, res: Response) {
       const registrationId = typeof req.query.registrationId === 'string' ? req.query.registrationId : '';
       if (!registrationId) throw new HttpError(400, 'INVALID_INPUT');
       res.json({ success: true, data: await stays.availableBeds(registrationId) });
     },
-    async setBedMaintenance(req: Request, res: Response) {
-      await stays.setBedMaintenance(param(req), parse(bedMaintenanceSchema, req.body).maintenance);
+    async updateBed(req: Request, res: Response) {
+      await stays.updateBed(param(req), parse(updateBedSchema, req.body));
       res.sendStatus(204);
     },
     async list(req: Request, res: Response) {

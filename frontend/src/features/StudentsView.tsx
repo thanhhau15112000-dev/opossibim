@@ -38,16 +38,16 @@ export function StudentsView({ globalSearch = '' }: { globalSearch?: string }) {
   const columns: TableColumn<StayDto>[] = [
     {
       key: 'student', header: t('dorm.residents.colName'),
-      render: (s) => <div className="stack-col"><span className="cell-primary">{s.studentName}</span><span className="cell-sub">{s.studentCode} • {s.faculty ?? '—'}</span></div>,
+      render: (s) => <div className="stack-col"><span className="cell-primary">{s.studentName}</span><span className="cell-sub">{s.studentCode} · {s.faculty ?? '—'}</span></div>,
     },
     {
       key: 'place', header: t('dorm.residents.colPlace'),
-      render: (s) => <div className="stack-col"><span className="cell-primary tabular-nums">{s.roomCode} • {s.bedCode}</span><span className="cell-sub">{t('dorm.buildingLabel', { code: s.buildingCode })} • {t('dorm.checkInSince', { date: formatDate(s.checkIn) })}</span></div>,
+      render: (s) => <div className="stack-col"><span className="cell-primary tabular-nums">{s.roomCode} · {s.bedCode}</span><span className="cell-sub">{t('dorm.buildingLabel', { code: s.buildingCode })} · {t('dorm.checkInSince', { date: formatDate(s.checkIn) })}</span></div>,
     },
     { key: 'phone', header: t('dorm.residents.colPhone'), render: (s) => <span className="cell-sub tabular-nums">{s.phone ?? '—'}</span> },
     {
       key: 'emergency', header: t('dorm.residents.colEmergency'),
-      render: (s) => <span className="cell-sub">{s.emergencyName ? `${s.emergencyName} • ${s.emergencyPhone}` : '—'}</span>,
+      render: (s) => <span className="cell-sub">{s.emergencyName ? `${s.emergencyName} · ${s.emergencyPhone}` : '—'}</span>,
     },
     {
       key: 'debt', header: t('dorm.residents.colDebt'), align: 'right',

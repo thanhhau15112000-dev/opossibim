@@ -40,11 +40,11 @@ import { StudentsView } from './features/StudentsView';
 import { BillingView } from './features/BillingView';
 import { useApiData } from './hooks/useApiData';
 import { useTheme } from './hooks/useTheme';
+import { todayVn } from './lib/format';
 import type {
   DormInvoice,
   DormRoom,
   MaintenanceTicket,
-  NavSection,
   NotificationDto,
   RegistrationDto,
   Resident,
@@ -59,10 +59,10 @@ function mapBackendRoomToDormRoom(item: RoomDto): DormRoom {
   };
   const roomTypeLabel =
     item.roomType === 'SERVICE_2'
-      ? 'PHÒNG 2 GIƯỜNG • DỊCH VỤ'
+      ? `PHÒNG ${item.bedCount} GIƯỜNG • DỊCH VỤ`
       : item.roomType === 'AC_4'
-        ? 'PHÒNG 4 GIƯỜNG • MÁY LẠNH'
-        : 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN';
+        ? `PHÒNG ${item.bedCount} GIƯỜNG • MÁY LẠNH`
+        : `PHÒNG ${item.bedCount} GIƯỜNG • TIÊU CHUẨN`;
 
   return {
     id: item.id,
@@ -102,13 +102,7 @@ function AuthenticatedWorkspace() {
   const unreadNoticeCount = (inbox.data ?? []).filter((n) => !n.readAt).length;
   const pendingRegCount = (registrationsApi.data ?? []).filter((r) => r.status === 'PENDING').length;
 
-  // Role-based route prefix & Sidebar menu
-  const rolePrefix =
-    user?.role === USER_ROLES.TECHNICIAN
-      ? '/technician'
-      : user?.role === USER_ROLES.STUDENT
-        ? '/student'
-        : '/admin';
+  // Sidebar menu
 
   const navItems = useMemo<NavItem<string>[]>(() => {
     if (user?.role === USER_ROLES.TECHNICIAN) {
@@ -190,14 +184,17 @@ function AuthenticatedWorkspace() {
     STUDENT: t('auth.roleStudent'),
   };
 
-  const handleNavigateSection = (section: NavSection) => {
-    navigate(`${rolePrefix}/${section}`);
-  };
-
   const handleSignOut = logout;
 
   const handleCreateInvoice = (invoice: Omit<DormInvoice, 'id'>) => {
     setInvoices((prev) => [{ ...invoice, id: String(Date.now()) }, ...prev]);
+  };
+
+  /** Cash at the office settles the whole invoice once, like a matched bank transfer. */
+  const handleRecordCash = (id: string) => {
+    setInvoices((prev) => prev.map((inv) => (inv.id === id && inv.status === 'unpaid'
+      ? { ...inv, status: 'paid', paidVia: 'CASH', paidAt: todayVn() }
+      : inv)));
   };
 
   const handleCreateTicket = (
@@ -283,7 +280,7 @@ function AuthenticatedWorkspace() {
       <Routes>
         {/* ADMIN */}
         <Route path="/admin/dashboard" element={admin(
-          <DashboardView rooms={rooms} invoices={invoices} tickets={tickets} onNavigate={handleNavigateSection} />,
+          <DashboardView rooms={roomsApi.data} registrations={registrationsApi.data} />,
         )} />
         <Route path="/admin/rooms" element={admin(<RoomsView />)} />
         <Route path="/admin/residents" element={admin(<StudentsView globalSearch={searchValue} />)} />
@@ -299,9 +296,9 @@ function AuthenticatedWorkspace() {
 
         {/* Staging preview on mock data until billing and maintenance have an API */}
         {isStaging && <>
-          <Route path="/admin/billing" element={admin(<BillingView invoices={invoices} residents={residents} onCreateInvoice={handleCreateInvoice} />)} />
+          <Route path="/admin/billing" element={admin(<BillingView invoices={invoices} residents={residents} onCreateInvoice={handleCreateInvoice} onRecordCash={handleRecordCash} />)} />
           <Route path="/admin/maintenance" element={admin(
-            <MaintenanceView tickets={tickets} rooms={rooms} onCreateTicket={handleCreateTicket} onAssignTicket={handleAssignTicket} onCompleteTicket={handleCompleteTicket} />,
+            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onAssignTicket={handleAssignTicket} onCompleteTicket={handleCompleteTicket} />,
           )} />
           <Route path="/admin/settings" element={admin(<SettingsView />)} />
           <Route path="/technician/maintenance" element={only(USER_ROLES.TECHNICIAN,

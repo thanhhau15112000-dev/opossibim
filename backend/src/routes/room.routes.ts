@@ -9,6 +9,8 @@ export function roomRoutes(rooms: ReturnType<typeof createRoomController>, stays
   router.use(requireRole('ADMIN'));
   router.get('/', rooms.list);
   router.post('/', ...jsonBody, rooms.create);
+  router.put('/:id', ...jsonBody, rooms.update);
+  router.delete('/:id', rooms.remove);
   router.get('/:id/beds', stays.roomBeds);
   return router;
 }

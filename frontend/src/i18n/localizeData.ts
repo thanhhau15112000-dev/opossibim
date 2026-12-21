@@ -28,6 +28,17 @@ const EXACT_EN_MAP: Record<string, string> = {
   'Nước': 'Plumbing',
   'Nội thất': 'Furniture',
 
+  // Maintenance equipment
+  'Bóng đèn': 'Light bulb',
+  'Ổ cắm': 'Power outlet',
+  'Vòi sen': 'Shower',
+  'Vòi lavabo': 'Sink tap',
+  'Bồn cầu': 'Toilet',
+  'Đường ống thoát nước': 'Drain pipe',
+  'Tủ đồ': 'Wardrobe',
+  'Bàn ghế': 'Desk and chair',
+  'Khóa cửa': 'Door lock',
+
   // Notice tags
   'Khoản thu': 'Billing',
   'Quan trọng': 'Important',

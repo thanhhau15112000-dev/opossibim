@@ -21,3 +21,12 @@ export function openSemesters(today = todayVn()): [string, string] {
   const label = (y: number, t: number) => `${y}-${y + 1} HK${t}`;
   return [label(start, term), term === 3 ? label(start + 1, 1) : label(start, term + 1)];
 }
+
+/** First and last day of a semester label such as "2026-2027 HK1" (HK1 Aug-Jan, HK2 Feb-May, HK3 Jun-Jul). */
+export function semesterRange(label: string) {
+  const start = Number(label.slice(0, 4));
+  const term = label.slice(-1);
+  if (term === '1') return { start: `${start}-08-01`, end: `${start + 1}-01-31` };
+  if (term === '2') return { start: `${start + 1}-02-01`, end: `${start + 1}-05-31` };
+  return { start: `${start + 1}-06-01`, end: `${start + 1}-07-31` };
+}

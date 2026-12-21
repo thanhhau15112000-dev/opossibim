@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Badge, Button, Card, ConnectionErrorBanner, Input, LoadingSkeleton, Modal, Select, type BadgeTone } from '../components/ui';
+import { Badge, Button, Card, ConnectionErrorBanner, Input, LoadingSkeleton, Select, type BadgeTone } from '../components/ui';
 import { apiErrorMessage, useApiData } from '../hooks/useApiData';
 import { apiClient } from '../lib/api';
 import { formatDate, formatMoney } from '../lib/format';
-import type { RegistrationDto, RegistrationOptions, RegistrationState, StayDto, StudentProfile } from '../types/dorm';
+import { priorityGroups, type MyRoomDto, type PriorityGroup, type RegistrationDto, type RegistrationOptions, type RegistrationState, type StayDto, type StudentProfile } from '../types/dorm';
+import { BedGrid } from './BedGrid';
 import './features.css';
 
 const statusTone: Record<RegistrationState, BadgeTone> = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' };
@@ -28,6 +29,18 @@ export function StudentPortalView() {
   const current = stays.data?.find((s) => s.status === 'ACTIVE');
   const mine = registrations.data ?? [];
   const hasPending = mine.some((r) => r.status === 'PENDING');
+
+  if (me && applying && !editing) {
+    return (
+      <ApplyForm
+        profile={me}
+        takenSemesters={mine.filter((r) => r.status !== 'REJECTED').map((r) => r.semester)}
+        onCancel={() => setApplying(false)}
+        onEditProfile={() => setEditing(true)}
+        onSubmitted={() => { setApplying(false); registrations.reload(); }}
+      />
+    );
+  }
 
   if (!me || editing) {
     return (
@@ -67,6 +80,8 @@ export function StudentPortalView() {
         </Card>
       </div>
 
+      {current && <MyRoomCard />}
+
       <Card className="section-card">
         <div className="section-head">
           <h2 className="section-title">{t('dorm.portal.applications')}</h2>
@@ -88,6 +103,7 @@ export function StudentPortalView() {
                     {r.rejectReason && ` • ${r.rejectReason}`}
                     {r.needsBed ? ` • ${t('dorm.portal.waitingBed')}` : ''}
                   </span>
+                  {r.reviewNote && <span className="notice-note">{t('dorm.notices.note', { note: r.reviewNote })}</span>}
                 </div>
                 <Badge tone={statusTone[r.status]}>{t(`registrationStatus.${r.status.toLowerCase()}`)}</Badge>
               </div>
@@ -96,8 +112,50 @@ export function StudentPortalView() {
         )}
       </Card>
 
-      {applying && <ApplyModal takenSemesters={mine.filter((r) => r.status !== 'REJECTED').map((r) => r.semester)} onClose={() => setApplying(false)} onSubmitted={() => { setApplying(false); registrations.reload(); }} />}
     </>
+  );
+}
+
+/** The student's own room: who sleeps where, with roommates shown by name and faculty only. */
+function MyRoomCard() {
+  const { t } = useTranslation();
+  const { data: room, loading, failed, reload } = useApiData<MyRoomDto | null>('/api/stays/my-room');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = room?.beds.find((b) => b.id === selectedId) ?? null;
+
+  return (
+    <Card className="section-card">
+      <div className="section-head">
+        <h2 className="section-title">{t('dorm.portal.myRoom')}</h2>
+        {room && <span className="cell-sub">{t('dorm.buildingLabel', { code: room.buildingCode })} • {room.roomCode} • {t('dorm.rooms.floor', { floor: room.floor })}</span>}
+      </div>
+      {loading ? (
+        <LoadingSkeleton rows={2} />
+      ) : failed ? (
+        <ConnectionErrorBanner title={t('auth.apiOfflineTitle')} message={t('apiErrors.GENERIC')} retryLabel={t('auth.retryBtn')} onRetry={reload} />
+      ) : !room ? (
+        <span className="cell-sub">{t('dorm.portal.noPlace')}</span>
+      ) : (
+        <>
+          <BedGrid beds={room.beds} selectedId={selectedId} onSelect={setSelectedId} />
+          <div className="bed-detail">
+            {!selected ? (
+              <span className="cell-sub">{t('dorm.rooms.pickBed')}</span>
+            ) : selected.mine ? (
+              <span className="cell-primary">{selected.bedCode} • {t('dorm.portal.myBed')}</span>
+            ) : selected.studentName ? (
+              <dl className="detail-list">
+                <dt>{t('dorm.rooms.bed')}</dt><dd className="tabular-nums">{selected.bedCode}</dd>
+                <dt>{t('dorm.rooms.resident')}</dt><dd>{selected.studentName}</dd>
+                <dt>{t('dorm.portal.faculty')}</dt><dd>{selected.faculty ?? '—'}</dd>
+              </dl>
+            ) : (
+              <span className="cell-primary">{selected.bedCode} • {selected.maintenance ? t('dorm.rooms.bedMaintenance') : t('dorm.rooms.bedEmpty')}</span>
+            )}
+          </div>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -148,22 +206,37 @@ function ProfileForm({ profile, onCancel, onSaved }: { profile: StudentProfile |
   );
 }
 
-/** A student holds at most one non-rejected application per semester, so semesters already taken are not offered. */
-function ApplyModal({ takenSemesters, onClose, onSubmitted }: { takenSemesters: string[]; onClose: () => void; onSubmitted: () => void }) {
+const range = (from: number, to: number, fmt: (n: number) => string) => (from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`);
+
+/**
+ * Application form, laid out like a paper dorm form: who applies (read from the profile), what they ask for,
+ * priority group, then acceptance of the rules. Choices are preset; the note is the only free text.
+ * A student holds at most one non-rejected application per semester, so semesters already taken are not offered.
+ */
+function ApplyForm({ profile, takenSemesters, onCancel, onEditProfile, onSubmitted }: {
+  profile: StudentProfile; takenSemesters: string[]; onCancel: () => void; onEditProfile: () => void; onSubmitted: () => void;
+}) {
   const { t } = useTranslation();
-  const { data: options, loading } = useApiData<RegistrationOptions>('/api/registrations/options');
-  const [choice, setChoice] = useState({ semester: '', buildingId: '', desiredRoomType: '' });
+  const { data: options, loading, failed, reload } = useApiData<RegistrationOptions>('/api/registrations/options');
+  const [choice, setChoice] = useState({ semester: '', buildingId: '', roomType: '', priorityGroup: 'NONE' as PriorityGroup, note: '' });
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const semesters = options?.semesters.filter((s) => !takenSemesters.includes(s)) ?? [];
-  const semester = semesters.includes(choice.semester) ? choice.semester : semesters[0] ?? '';
+  const pick = (patch: Partial<typeof choice>) => setChoice((c) => ({ ...c, ...patch }));
+
+  const semesters = options?.semesters.filter((s) => !takenSemesters.includes(s.code)) ?? [];
+  const semester = semesters.find((s) => s.code === choice.semester) ?? semesters[0];
   const building = options?.buildings.find((b) => b.id === choice.buildingId) ?? options?.buildings[0];
-  const roomType = building?.roomTypes.includes(choice.desiredRoomType) ? choice.desiredRoomType : building?.roomTypes[0] ?? '';
+  const roomType = building?.roomTypes.find((r) => r.type === choice.roomType) ?? building?.roomTypes[0];
+  const canSubmit = Boolean(semester && building && roomType && agreed) && !busy;
 
   const submit = async () => {
-    if (!building) return;
+    if (!semester || !building || !roomType) return;
     setBusy(true);
     try {
-      await apiClient.post('/api/registrations', { semester, buildingId: building.id, desiredRoomType: roomType });
+      await apiClient.post('/api/registrations', {
+        semester: semester.code, buildingId: building.id, desiredRoomType: roomType.type,
+        priorityGroup: choice.priorityGroup, note: choice.note.trim() || undefined, agreeRules: true,
+      });
       toast.success(t('dorm.portal.toastSubmitted'));
       onSubmitted();
     } catch (error) {
@@ -173,25 +246,138 @@ function ApplyModal({ takenSemesters, onClose, onSubmitted }: { takenSemesters: 
     }
   };
 
+  const header = (
+    <div className="apply-head">
+      <h2 className="apply-head__title">{t('dorm.apply.title')}</h2>
+      <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+    </div>
+  );
+
+  if (loading) return <Card className="section-card">{header}<LoadingSkeleton rows={4} /></Card>;
+  if (failed || !options) {
+    return <ConnectionErrorBanner title={t('auth.apiOfflineTitle')} message={t('apiErrors.GENERIC')} retryLabel={t('auth.retryBtn')} onRetry={reload} />;
+  }
+  if (semesters.length === 0 || options.buildings.length === 0) {
+    return (
+      <Card className="section-card">
+        {header}
+        <p className="cell-sub">{semesters.length === 0 ? t('dorm.portal.noOpenSemester') : t('dorm.portal.noBuildings')}</p>
+      </Card>
+    );
+  }
+
   return (
-    <Modal open title={t('dorm.portal.applyTitle')} onClose={onClose}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !semester || !building || !roomType} onClick={() => void submit()}>{t('dorm.portal.submit')}</Button></>}>
-      {loading || !options ? (
-        <LoadingSkeleton rows={2} />
-      ) : semesters.length === 0 ? (
-        <p className="cell-sub">{t('dorm.portal.noOpenSemester')}</p>
-      ) : options.buildings.length === 0 ? (
-        <p className="cell-sub">{t('dorm.portal.noBuildings')}</p>
-      ) : (
-        <div className="form-grid">
-          <Select id="a-semester" label={t('dorm.portal.semester')} value={semester} onChange={(e) => setChoice((c) => ({ ...c, semester: e.target.value }))}
-            options={semesters.map((s) => ({ value: s, label: s }))} />
-          <Select id="a-building" label={t('dorm.portal.building')} value={building?.id ?? ''} onChange={(e) => setChoice((c) => ({ ...c, buildingId: e.target.value }))}
-            options={options.buildings.map((b) => ({ value: b.id, label: b.name }))} />
-          <Select id="a-type" label={t('dorm.portal.roomType')} value={roomType} onChange={(e) => setChoice((c) => ({ ...c, desiredRoomType: e.target.value }))}
-            options={(building?.roomTypes ?? []).map((type) => ({ value: type, label: t(`dorm.roomType.${type}`, { defaultValue: type }) }))} />
-        </div>
-      )}
-    </Modal>
+    <div className="apply">
+      <Card className="section-card apply__form">
+        {header}
+
+        <section className="apply-step">
+          <h3 className="apply-step__title">
+            <span className="apply-step__no">1</span>{t('dorm.apply.applicant')}
+            <button type="button" className="apply-link apply-step__action" onClick={onEditProfile}>{t('dorm.apply.editProfile')}</button>
+          </h3>
+          <dl className="apply-facts">
+            <div><dt>{t('dorm.portal.studentCode')}</dt><dd className="tabular-nums">{profile.studentCode}</dd></div>
+            <div><dt>{t('dorm.portal.gender')}</dt><dd>{profile.gender ? t(`dorm.gender.${profile.gender}`) : '—'}</dd></div>
+            <div><dt>{t('dorm.portal.faculty')}</dt><dd>{profile.faculty ?? '—'}</dd></div>
+            <div><dt>{t('dorm.portal.phone')}</dt><dd className="tabular-nums">{profile.phone ?? '—'}</dd></div>
+            <div className="apply-facts__wide"><dt>{t('dorm.portal.emergency')}</dt><dd>{profile.emergencyName ? `${profile.emergencyName} • ${profile.emergencyPhone}` : '—'}</dd></div>
+          </dl>
+        </section>
+
+        <section className="apply-step">
+          <h3 className="apply-step__title"><span className="apply-step__no">2</span>{t('dorm.apply.wish')}</h3>
+          <p className="apply-label">{t('dorm.portal.semester')}</p>
+          <div className="apply-choices" role="radiogroup" aria-label={t('dorm.portal.semester')}>
+            {semesters.map((s) => (
+              <button key={s.code} type="button" role="radio" aria-checked={s.code === semester?.code}
+                className={`apply-choice ${s.code === semester?.code ? 'is-on' : ''}`} onClick={() => pick({ semester: s.code })}>
+                <span className="apply-choice__main">{s.code}</span>
+                <span className="apply-choice__sub tabular-nums">{formatDate(s.start)} – {formatDate(s.end)}</span>
+              </button>
+            ))}
+          </div>
+
+          {options.buildings.length > 1 && (
+            <>
+              <p className="apply-label">{t('dorm.portal.building')}</p>
+              <div className="apply-choices" role="radiogroup" aria-label={t('dorm.portal.building')}>
+                {options.buildings.map((b) => (
+                  <button key={b.id} type="button" role="radio" aria-checked={b.id === building?.id}
+                    className={`apply-choice ${b.id === building?.id ? 'is-on' : ''}`} onClick={() => pick({ buildingId: b.id, roomType: '' })}>
+                    <span className="apply-choice__main">{b.name}</span>
+                    <span className="apply-choice__sub">{t('dorm.apply.roomTypeCount', { count: b.roomTypes.length })}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <p className="apply-label">{t('dorm.portal.roomType')}</p>
+          <div className="apply-choices apply-choices--rooms" role="radiogroup" aria-label={t('dorm.portal.roomType')}>
+            {(building?.roomTypes ?? []).map((r) => (
+              <button key={r.type} type="button" role="radio" aria-checked={r.type === roomType?.type}
+                className={`apply-choice apply-choice--room ${r.type === roomType?.type ? 'is-on' : ''}`} onClick={() => pick({ roomType: r.type })}>
+                <span className="apply-choice__main">{t(`dorm.roomType.${r.type}`, { defaultValue: r.type })}</span>
+                <span className="apply-choice__price tabular-nums">{range(r.priceFrom, r.priceTo, formatMoney)}<small>/{t('rooms.perMonthShort')}</small></span>
+                <span className="apply-choice__sub">{t('dorm.apply.perRoom', { count: range(r.capacityFrom, r.capacityTo, String) })}</span>
+                <span className={`apply-choice__free ${r.freeBeds === 0 ? 'is-out' : ''}`}>
+                  {r.freeBeds > 0 ? t('dorm.apply.freeBeds', { count: r.freeBeds }) : t('dorm.apply.noFreeBeds')}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="apply-step">
+          <h3 className="apply-step__title"><span className="apply-step__no">3</span>{t('dorm.apply.priority')}</h3>
+          <div className="apply-options" role="radiogroup" aria-label={t('dorm.apply.priority')}>
+            {priorityGroups.map((g) => (
+              <label key={g} className={`apply-option ${choice.priorityGroup === g ? 'is-on' : ''}`}>
+                <input type="radio" name="priority" value={g} checked={choice.priorityGroup === g} onChange={() => pick({ priorityGroup: g })} />
+                <span>{t(`dorm.priority.${g}`)}</span>
+              </label>
+            ))}
+          </div>
+          <p className="apply-hint">{t('dorm.apply.priorityHint')}</p>
+        </section>
+
+        <section className="apply-step">
+          <h3 className="apply-step__title"><span className="apply-step__no">4</span>{t('dorm.apply.confirm')}</h3>
+          <div className="ui-field">
+            <label className="ui-field__label" htmlFor="a-note">{t('dorm.apply.note')}</label>
+            <textarea id="a-note" className="ui-input apply-note" rows={2} maxLength={300} value={choice.note}
+              placeholder={t('dorm.apply.notePlaceholder')} onChange={(e) => pick({ note: e.target.value })} />
+            <span className="apply-counter tabular-nums">{choice.note.length}/300</span>
+          </div>
+          <ul className="apply-rules">
+            {(['rule1', 'rule2', 'rule3', 'rule4'] as const).map((k) => <li key={k}>{t(`dorm.apply.${k}`)}</li>)}
+          </ul>
+          <label className="apply-agree">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>{t('dorm.apply.agree')}</span>
+          </label>
+        </section>
+      </Card>
+
+      <aside className="apply__summary">
+        <Card className="section-card apply-summary">
+          <h3 className="apply-summary__title">{t('dorm.apply.summary')}</h3>
+          <dl className="apply-summary__list">
+            <dt>{t('dorm.portal.semester')}</dt><dd>{semester?.code ?? '—'}</dd>
+            <dt>{t('dorm.portal.building')}</dt><dd>{building?.name ?? '—'}</dd>
+            <dt>{t('dorm.portal.roomType')}</dt><dd>{roomType ? t(`dorm.roomType.${roomType.type}`, { defaultValue: roomType.type }) : '—'}</dd>
+            <dt>{t('dorm.apply.priorityShort')}</dt><dd>{t(`dorm.priority.${choice.priorityGroup}`)}</dd>
+          </dl>
+          {roomType && (
+            <div className="apply-summary__price">
+              <span className="cell-sub">{t('dorm.apply.expectedPrice')}</span>
+              <strong className="tabular-nums">{range(roomType.priceFrom, roomType.priceTo, formatMoney)}</strong>
+            </div>
+          )}
+          <Button variant="primary" disabled={!canSubmit} onClick={() => void submit()}>{t('dorm.portal.submit')}</Button>
+        </Card>
+      </aside>
+    </div>
   );
 }

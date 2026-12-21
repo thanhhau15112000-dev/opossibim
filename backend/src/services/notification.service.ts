@@ -3,7 +3,7 @@ import { HttpError } from '../utils/httpError.js';
 export function createNotificationService(db: D1Database) {
   return {
     async list(userId: string) {
-      const { results } = await db.prepare(`SELECT id, type, message, reference, created_at AS createdAt,
+      const { results } = await db.prepare(`SELECT id, type, message, note, reference, created_at AS createdAt,
         read_at AS readAt FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100`).bind(userId).all();
       return results;
     },

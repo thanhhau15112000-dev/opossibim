@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BedDouble, Check, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -9,10 +10,18 @@ import {
 import { apiErrorMessage, useApiData } from '../hooks/useApiData';
 import { apiClient } from '../lib/api';
 import { formatDate, formatMoney, todayVn } from '../lib/format';
+import { pendingQueue } from './registrationQueue';
 import type { AvailableBedDto, RegistrationDto, RegistrationState } from '../types/dorm';
 import './features.css';
 
 type Tab = 'pending' | 'needsBed' | 'done';
+type Decision = 'approve' | 'reject';
+
+/** One-tap phrases for the most common notes, so the reviewer rarely types. */
+const noteTemplates: Record<Decision, string[]> = {
+  approve: ['approveDocs', 'approveCheckIn', 'approveFloor'],
+  reject: ['rejectFull', 'rejectProfile', 'rejectPriority', 'rejectHoused'],
+};
 
 const statusTone: Record<RegistrationState, BadgeTone> = {
   PENDING: 'warning',
@@ -24,16 +33,19 @@ const statusTone: Record<RegistrationState, BadgeTone> = {
 export function RegistrationsView({ onChanged }: { onChanged?: () => void }) {
   const { t } = useTranslation();
   const { data, failed, loading, reload } = useApiData<RegistrationDto[]>('/api/registrations');
-  const [tab, setTab] = useState<Tab>('pending');
-  const [rejecting, setRejecting] = useState<RegistrationDto | null>(null);
-  const [reason, setReason] = useState('');
+  // The dashboard links here with the tab to show or the application to open for review.
+  const intent = (useLocation().state ?? {}) as { tab?: Tab; review?: string };
+  const [tab, setTab] = useState<Tab>(intent.tab ?? 'pending');
+  const [reviewing, setReviewing] = useState<{ id: string; decision: Decision } | null>(
+    intent.review ? { id: intent.review, decision: 'approve' } : null,
+  );
   const [assigning, setAssigning] = useState<RegistrationDto | null>(null);
   const [busy, setBusy] = useState(false);
 
   const groups = useMemo(() => {
     const rows = data ?? [];
     return {
-      pending: rows.filter((r) => r.status === 'PENDING'),
+      pending: pendingQueue(rows),
       needsBed: rows.filter((r) => r.needsBed),
       done: rows.filter((r) => r.status !== 'PENDING' && !r.needsBed),
     };
@@ -56,16 +68,15 @@ export function RegistrationsView({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
-  const approve = (reg: RegistrationDto) =>
-    run(() => apiClient.patch(`/api/registrations/${reg.id}/approve`, {}), t('dorm.reg.toastApproved', { name: reg.studentName }));
-
-  const confirmReject = async () => {
-    if (!rejecting || reason.trim().length < 3) return;
-    const ok = await run(
-      () => apiClient.patch(`/api/registrations/${rejecting.id}/reject`, { reason: reason.trim() }),
-      t('dorm.reg.toastRejected', { name: rejecting.studentName }),
-    );
-    if (ok) setRejecting(null);
+  /** Sends the decision; on success the next pending application opens, so a batch is reviewed without leaving the panel. */
+  const decide = async (reg: RegistrationDto, decision: Decision, text: string) => {
+    const ok = decision === 'approve'
+      ? await run(() => apiClient.patch(`/api/registrations/${reg.id}/approve`, { note: text || undefined }), t('dorm.reg.toastApproved', { name: reg.studentName }))
+      : await run(() => apiClient.patch(`/api/registrations/${reg.id}/reject`, { reason: text }), t('dorm.reg.toastRejected', { name: reg.studentName }));
+    if (!ok) return;
+    const queue = groups.pending;
+    const next = queue[queue.findIndex((r) => r.id === reg.id) + 1] ?? queue.find((r) => r.id !== reg.id);
+    setReviewing(next ? { id: next.id, decision: 'approve' } : null);
   };
 
   const columns: TableColumn<RegistrationDto>[] = [
@@ -89,6 +100,8 @@ export function RegistrationsView({ onChanged }: { onChanged?: () => void }) {
         <div className="stack-col">
           <span className="cell-primary">{t('dorm.buildingLabel', { code: r.buildingCode })} • {t(`dorm.roomType.${r.desiredRoomType}`, { defaultValue: r.desiredRoomType })}</span>
           <span className="cell-sub">{r.semester}</span>
+          {r.priorityGroup !== 'NONE' && <span><Badge tone="info">{t(`dorm.priority.${r.priorityGroup}`)}</Badge></span>}
+          {r.note && <span className="cell-sub reg-note">“{r.note}”</span>}
         </div>
       ),
     },
@@ -110,10 +123,10 @@ export function RegistrationsView({ onChanged }: { onChanged?: () => void }) {
       render: (r) =>
         r.status === 'PENDING' ? (
           <div className="table-action-group">
-            <Button size="sm" variant="primary" icon={<Check size={14} />} disabled={busy} onClick={() => void approve(r)}>
+            <Button size="sm" variant="primary" icon={<Check size={14} />} disabled={busy} onClick={() => setReviewing({ id: r.id, decision: 'approve' })}>
               {t('dorm.reg.approve')}
             </Button>
-            <Button size="sm" variant="outline" icon={<X size={14} />} disabled={busy} onClick={() => { setReason(''); setRejecting(r); }}>
+            <Button size="sm" variant="outline" icon={<X size={14} />} disabled={busy} onClick={() => setReviewing({ id: r.id, decision: 'reject' })}>
               {t('dorm.reg.reject')}
             </Button>
           </div>
@@ -152,28 +165,21 @@ export function RegistrationsView({ onChanged }: { onChanged?: () => void }) {
         <DataTable columns={columns} rows={groups[tab]} getRowKey={(r) => r.id} />
       )}
 
-      <Modal
-        open={rejecting !== null}
-        title={t('dorm.reg.rejectTitle')}
-        onClose={() => setRejecting(null)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setRejecting(null)}>{t('common.cancel')}</Button>
-            <Button variant="primary" disabled={busy || reason.trim().length < 3} onClick={() => void confirmReject()}>
-              {t('dorm.reg.confirmReject')}
-            </Button>
-          </>
-        }
-      >
-        <Input
-          id="reject-reason"
-          label={t('dorm.reg.reasonLabel')}
-          value={reason}
-          maxLength={500}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        {reason.trim().length > 0 && reason.trim().length < 3 && <span className="field-error">{t('dorm.reg.reasonTooShort')}</span>}
-      </Modal>
+      {reviewing && (() => {
+        const reg = groups.pending.find((r) => r.id === reviewing.id);
+        if (!reg) return null;
+        return (
+          <ReviewModal
+            key={reg.id}
+            registration={reg}
+            position={{ index: groups.pending.indexOf(reg) + 1, total: groups.pending.length }}
+            initialDecision={reviewing.decision}
+            busy={busy}
+            onClose={() => setReviewing(null)}
+            onDecide={(decision, text) => void decide(reg, decision, text)}
+          />
+        );
+      })()}
 
       {assigning && (
         <AssignBedModal
@@ -239,6 +245,93 @@ function AssignBedModal({ registration, onClose, onDone }: { registration: Regis
       ) : (
         <p className="cell-sub">{t('dorm.reg.noBeds')}</p>
       )}
+    </Modal>
+  );
+}
+
+function ReviewModal({ registration: r, position, initialDecision, busy, onClose, onDecide }: {
+  registration: RegistrationDto;
+  position: { index: number; total: number };
+  initialDecision: Decision;
+  busy: boolean;
+  onClose: () => void;
+  onDecide: (decision: Decision, text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [decision, setDecision] = useState<Decision>(initialDecision);
+  const [text, setText] = useState('');
+  const limit = decision === 'approve' ? 300 : 500;
+  const trimmed = text.trim();
+  const valid = decision === 'approve' || trimmed.length >= 3;
+  const submit = () => { if (valid && !busy) onDecide(decision, trimmed); };
+  const insert = (phrase: string) => setText((v) => (v.trim() ? `${v.trim().replace(/[.;,]$/, '')}. ${phrase}` : phrase).slice(0, limit));
+
+  return (
+    <Modal
+      open
+      title={t('dorm.reg.reviewTitle', { index: position.index, total: position.total })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant={decision === 'approve' ? 'primary' : 'dark'} disabled={busy || !valid} onClick={submit}>
+            {decision === 'approve' ? t('dorm.reg.confirmApprove') : t('dorm.reg.confirmReject')}
+          </Button>
+        </>
+      }
+    >
+      <div className="review">
+        <div className="review__who">
+          <Avatar name={r.studentName} />
+          <div className="stack-col">
+            <span className="cell-primary">{r.studentName}</span>
+            <span className="cell-sub tabular-nums">{r.studentCode} • {r.gender ? t(`dorm.gender.${r.gender}`) : '—'} • {r.faculty ?? '—'}</span>
+          </div>
+        </div>
+        <dl className="review__facts">
+          <dt>{t('dorm.reg.colChoice')}</dt>
+          <dd>{t('dorm.buildingLabel', { code: r.buildingCode })} • {t(`dorm.roomType.${r.desiredRoomType}`, { defaultValue: r.desiredRoomType })} • {r.semester}</dd>
+          <dt>{t('dorm.apply.priorityShort')}</dt>
+          <dd>{r.priorityGroup === 'NONE' ? t('dorm.priority.NONE') : <Badge tone="info">{t(`dorm.priority.${r.priorityGroup}`)}</Badge>}</dd>
+          <dt>{t('dorm.portal.phone')}</dt><dd className="tabular-nums">{r.phone ?? '—'}</dd>
+          <dt>{t('dorm.reg.colSubmitted')}</dt><dd className="tabular-nums">{formatDate(r.submittedAt)}</dd>
+          {r.note && (<><dt>{t('dorm.reg.studentNote')}</dt><dd className="review__quote">“{r.note}”</dd></>)}
+        </dl>
+
+        <SegmentedTabs<Decision>
+          value={decision}
+          onChange={(d) => { setDecision(d); setText(''); }}
+          options={[{ value: 'approve', label: t('dorm.reg.approve') }, { value: 'reject', label: t('dorm.reg.reject') }]}
+        />
+
+        <div className="ui-field">
+          <label className="ui-field__label" htmlFor="review-note">
+            {decision === 'approve' ? t('dorm.reg.noteLabel') : t('dorm.reg.reasonLabel')}
+          </label>
+          <div className="review__chips">
+            {noteTemplates[decision].map((key) => (
+              <button key={key} type="button" className="review__chip" onClick={() => insert(t(`dorm.reg.tpl.${key}`))}>
+                + {t(`dorm.reg.tpl.${key}`)}
+              </button>
+            ))}
+          </div>
+          <textarea
+            id="review-note"
+            className="ui-input review__note"
+            rows={3}
+            maxLength={limit}
+            value={text}
+            autoFocus
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(); }}
+          />
+          <span className="review__meta">
+            <span>{t('dorm.reg.sendHint')}</span>
+            <span className="tabular-nums">{text.length}/{limit}</span>
+          </span>
+          {decision === 'reject' && trimmed.length > 0 && trimmed.length < 3 && <span className="field-error">{t('dorm.reg.reasonTooShort')}</span>}
+        </div>
+      </div>
     </Modal>
   );
 }

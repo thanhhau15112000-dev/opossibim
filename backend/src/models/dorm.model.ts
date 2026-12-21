@@ -12,10 +12,21 @@ export const studentProfileSchema = z.object({
   emergencyPhone: phone,
 });
 
+/** Priority groups a Vietnamese dorm considers first; papers are checked when the student moves in. */
+export const priorityGroups = ['NONE', 'POLICY', 'POOR', 'ETHNIC_REMOTE', 'ORPHAN_DISABLED'] as const;
+
 export const createRegistrationSchema = z.object({
   buildingId: z.string().min(1).max(64),
   desiredRoomType: z.string().min(1).max(32),
   semester: z.string().min(1).max(32),
+  priorityGroup: z.enum(priorityGroups),
+  note: z.string().trim().max(300).optional().transform((v) => v || null),
+  /** The student accepts the dorm rules; an application without it is not accepted. */
+  agreeRules: z.literal(true),
+});
+
+export const approveRegistrationSchema = z.object({
+  note: z.string().trim().max(300).optional().transform((v) => v || null),
 });
 
 export const rejectRegistrationSchema = z.object({
@@ -34,7 +45,8 @@ export const transferSchema = z.object({
   transferDate: isoDate,
 });
 
-export const bedMaintenanceSchema = z.object({ maintenance: z.boolean() });
+// The bed code also orders bunks: the odd code of a pair is the lower bed.
+export const updateBedSchema = z.object({ maintenance: z.boolean(), bedCode: z.string().trim().min(1).max(10).optional() });
 
 export type StudentProfileInput = z.infer<typeof studentProfileSchema>;
 export type CreateRegistrationInput = z.infer<typeof createRegistrationSchema>;

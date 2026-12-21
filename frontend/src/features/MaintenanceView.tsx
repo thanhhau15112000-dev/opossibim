@@ -58,13 +58,39 @@ const priorityToneMap: Record<MaintenancePriority, BadgeTone> = {
   low: 'neutral',
 };
 
+/** Equipment found in a room, grouped by the trade that repairs it. */
+const EQUIPMENT: Record<string, string[]> = {
+  'Điện': ['Bóng đèn', 'Đèn LED học tập', 'Quạt trần', 'Ổ cắm'],
+  'Nước': ['Vòi sen', 'Vòi lavabo', 'Bồn cầu', 'Đường ống thoát nước'],
+  'Máy lạnh': ['Máy lạnh'],
+  'Nội thất': ['Giường tầng', 'Tủ đồ', 'Bàn ghế', 'Khóa cửa'],
+};
+const CATEGORIES = Object.keys(EQUIPMENT);
+
 const TECHNICIANS = [
   'Lê Văn Hùng (KTV Điện - Lạnh)',
   'Trần Minh Tâm (KTV Điện - Nước)',
   'Phạm Quang Vinh (KTV Nội thất)',
 ];
 
-const EQUIPMENT_CATEGORIES = ['Điện', 'Nước', 'Máy lạnh', 'Nội thất'];
+/** The technician whose trade matches the category is offered first. */
+const TECHNICIAN_BY_CATEGORY: Record<string, string> = {
+  'Điện': TECHNICIANS[0],
+  'Máy lạnh': TECHNICIANS[0],
+  'Nước': TECHNICIANS[1],
+  'Nội thất': TECHNICIANS[2],
+};
+
+const STATUS_ORDER: Record<MaintenanceStatus, number> = {
+  new: 0,
+  assigned: 1,
+  in_progress: 1,
+  completed: 2,
+};
+const PRIORITY_ORDER: Record<MaintenancePriority, number> = { urgent: 0, medium: 1, low: 2 };
+
+/** createdAt is dd/mm/yyyy; turn it into a sortable yyyymmdd key. */
+const dayKey = (date: string) => date.split('/').reverse().join('');
 
 export function MaintenanceView({
   tickets,
@@ -93,28 +119,29 @@ export function MaintenanceView({
   }, [isStudent, user, residents]);
 
   const studentRoomCode = myStudentResident?.roomCode ?? '';
+  const managerName = user?.fullName ?? t('maintenance.reporterManager');
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  // Create Ticket Modal
+  // Create ticket
   const [createOpen, setCreateOpen] = useState(false);
   const [roomCode, setRoomCode] = useState(studentRoomCode || 'A-101');
-  const [reportedBy, setReportedBy] = useState(user?.fullName ?? 'Nguyễn Minh Anh');
-  const [category, setCategory] = useState('Điện');
-  const [equipment, setEquipment] = useState('');
+  const [reportedBy, setReportedBy] = useState(managerName);
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [equipment, setEquipment] = useState(EQUIPMENT[CATEGORIES[0]][0]);
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<MaintenancePriority>('medium');
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
 
-  // Assign Technician Modal
+  // Assign technician
   const [assignTarget, setAssignTarget] = useState<MaintenanceTicket | null>(null);
   const [selectedTech, setSelectedTech] = useState(TECHNICIANS[0]);
   const [assignNote, setAssignNote] = useState('');
 
-  // Complete / Acceptance Modal
+  // Complete / acceptance
   const [completeTarget, setCompleteTarget] = useState<MaintenanceTicket | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [repairCost, setRepairCost] = useState('0');
-  const [ticketErrors, setTicketErrors] = useState<Record<string, string>>({});
   const [completeError, setCompleteError] = useState<string | null>(null);
 
   const scopedTickets = useMemo(() => {
@@ -134,14 +161,20 @@ export function MaintenanceView({
     [scopedTickets],
   );
 
+  // Tickets that still need action come first; urgent ones lead each group.
   const visibleTickets = useMemo(() => {
-    return scopedTickets.filter((tk) => {
-      if (statusFilter === 'all') return true;
-      if (statusFilter === 'in_progress') {
-        return tk.status === 'in_progress' || tk.status === 'assigned';
-      }
-      return tk.status === statusFilter;
-    });
+    return scopedTickets
+      .filter((tk) => {
+        if (statusFilter === 'all') return true;
+        if (statusFilter === 'in_progress') {
+          return tk.status === 'in_progress' || tk.status === 'assigned';
+        }
+        return tk.status === statusFilter;
+      })
+      .sort((a, b) =>
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+        || PRIORITY_ORDER[a.priority ?? 'medium'] - PRIORITY_ORDER[b.priority ?? 'medium']
+        || dayKey(b.createdAt).localeCompare(dayKey(a.createdAt)));
   }, [scopedTickets, statusFilter]);
 
   const roomOptions = useMemo(() => {
@@ -154,42 +187,42 @@ export function MaintenanceView({
     }));
   }, [rooms, t]);
 
+  // A manager logs either their own report or one a resident of that room phoned in.
+  const reporterOptions = useMemo(() => [
+    { value: managerName, label: `${managerName} · ${t('maintenance.reporterManager')}` },
+    ...residents
+      .filter((r) => r.stayStatus === 'staying' && r.roomCode === roomCode)
+      .map((r) => ({ value: r.name, label: `${r.name} · ${r.bedCode}` })),
+  ], [residents, roomCode, managerName, t]);
+
+  const openCreate = () => {
+    setReportedBy(managerName);
+    setDescriptionError(null);
+    setCreateOpen(true);
+  };
+
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: Record<string, string> = {};
-    if (!isStudent && !reportedBy.trim()) {
-      errs.reportedBy = t('common.errRequired');
-    }
-    if (!equipment.trim()) {
-      errs.equipment = t('common.errRequired');
-    }
     if (!description.trim()) {
-      errs.description = t('common.errRequired');
-    }
-    if (Object.keys(errs).length > 0) {
-      setTicketErrors(errs);
+      setDescriptionError(t('common.errRequired'));
       return;
     }
-    setTicketErrors({});
-    const effectiveRoom = isStudent ? studentRoomCode : roomCode.trim();
-    const effectiveReporter = isStudent
-      ? (user?.fullName ?? 'Sinh viên')
-      : reportedBy.trim() || 'Ban quản lý KTX';
+    const effectiveRoom = isStudent ? studentRoomCode : roomCode;
+    const effectiveReporter = isStudent ? (user?.fullName ?? '') : reportedBy;
     onCreateTicket({
       roomCode: effectiveRoom,
       reportedBy: effectiveReporter,
       category,
-      equipment: equipment.trim(),
+      equipment,
       description: description.trim(),
       priority,
     });
     toast.success(
       t('maintenance.toastCreated', {
-        equipment: equipment.trim(),
+        equipment: localizeLabel(equipment, lang),
         room: effectiveRoom,
       }),
     );
-    setEquipment('');
     setDescription('');
     setPriority('medium');
     setCreateOpen(false);
@@ -202,7 +235,7 @@ export function MaintenanceView({
     toast.success(
       t('maintenance.toastAssigned', {
         code: assignTarget.ticketCode,
-        tech: selectedTech,
+        tech: localizeLabel(selectedTech, lang),
       }),
     );
     setAssignNote('');
@@ -260,7 +293,7 @@ export function MaintenanceView({
         />
 
         {!isTechnician && (
-          <Button icon={<Plus size={15} />} onClick={() => setCreateOpen(true)}>
+          <Button icon={<Plus size={15} />} onClick={openCreate}>
             {t('maintenance.createTicket')}
           </Button>
         )}
@@ -275,7 +308,7 @@ export function MaintenanceView({
                 <th>{t('maintenance.colEquipment')}</th>
                 <th>{t('maintenance.colTechnician')}</th>
                 <th>{t('maintenance.colStatus')}</th>
-                <th style={{ textAlign: 'right' }}>
+                <th className="maint-end">
                   {isStudent ? t('maintenance.colTracking') : t('maintenance.colAction')}
                 </th>
               </tr>
@@ -283,26 +316,17 @@ export function MaintenanceView({
             <tbody ref={tbodyRef}>
               {visibleTickets.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: 36 }}>
+                  <td colSpan={5} className="maint-empty">
                     <span className="cell-sub">{t('common.empty')}</span>
                   </td>
                 </tr>
               ) : (
                 visibleTickets.map((tk) => {
                   const prio: MaintenancePriority = tk.priority ?? 'medium';
-                  if (isStudent && !studentRoomCode) {
-    return (
-      <EmptyState
-        title={t('studentPortal.noRoomMaintenanceTitle')}
-        description={t('studentPortal.noRoomMaintenanceDesc')}
-      />
-    );
-  }
-
-  return (
+                  return (
                     <tr key={tk.id}>
                       <td>
-                        <div className="stack-col" style={{ gap: 5 }}>
+                        <div className="maint-cell">
                           <div className="reg-pref-top">
                             <span className="cell-primary tabular-nums">
                               {tk.ticketCode}
@@ -313,13 +337,13 @@ export function MaintenanceView({
                             </Badge>
                           </div>
                           <span className="cell-sub tabular-nums">
-                            {t('maintenance.fieldRoom')} {tk.roomCode} • {tk.createdAt}
+                            {t('maintenance.fieldRoom')} {tk.roomCode} · {tk.createdAt}
                           </span>
                         </div>
                       </td>
 
                       <td>
-                        <div className="stack-col" style={{ gap: 4 }}>
+                        <div className="maint-cell">
                           <div className="reg-pref-top">
                             <span className="cell-primary">
                               {localizeLabel(tk.equipment, lang)}
@@ -371,7 +395,7 @@ export function MaintenanceView({
                         </Badge>
                       </td>
 
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="maint-end">
                         {isStudent ? (
                           <div className="student-stepper" aria-label={t('maintenance.colTracking')}>
                             <span className="student-stepper__step student-stepper__step--done">
@@ -409,7 +433,9 @@ export function MaintenanceView({
                               variant="outline"
                               icon={<UserCheck size={14} />}
                               onClick={() => {
-                                setSelectedTech(TECHNICIANS[0]);
+                                setSelectedTech(
+                                  TECHNICIAN_BY_CATEGORY[tk.category ?? ''] ?? TECHNICIANS[0],
+                                );
                                 setAssignNote('');
                                 setAssignTarget(tk);
                               }}
@@ -427,6 +453,7 @@ export function MaintenanceView({
                             onClick={() => {
                               setResolutionNote('');
                               setRepairCost('0');
+                              setCompleteError(null);
                               setCompleteTarget(tk);
                             }}
                           >
@@ -443,12 +470,11 @@ export function MaintenanceView({
         </div>
       </Card>
 
-      {/* Modal: Assign Technician */}
       <Modal
         open={Boolean(assignTarget)}
         title={
           assignTarget
-            ? `${t('maintenance.assignModalTitle')} — ${assignTarget.ticketCode}`
+            ? `${t('maintenance.assignModalTitle')} · ${assignTarget.ticketCode}`
             : ''
         }
         onClose={() => setAssignTarget(null)}
@@ -468,6 +494,13 @@ export function MaintenanceView({
         }
       >
         <form id="assign-tech-form" className="form-grid" onSubmit={handleAssignSubmit}>
+          {assignTarget && (
+            <p className="maint-summary">
+              {localizeLabel(assignTarget.equipment, lang)} · {t('maintenance.fieldRoom')}{' '}
+              {assignTarget.roomCode}
+              <span className="cell-sub">{localizeLabel(assignTarget.description, lang)}</span>
+            </p>
+          )}
           <Select
             id="assign-tech-select"
             label={t('maintenance.colTechnician')}
@@ -481,19 +514,17 @@ export function MaintenanceView({
           <Input
             id="assign-tech-note"
             label={t('maintenance.fieldAssignNote')}
-            placeholder={t('maintenance.fieldAssignNotePlaceholder')}
             value={assignNote}
             onChange={(e) => setAssignNote(e.target.value)}
           />
         </form>
       </Modal>
 
-      {/* Modal: Complete / Acceptance */}
       <Modal
         open={Boolean(completeTarget)}
         title={
           completeTarget
-            ? `${t('maintenance.completeModalTitle')} — ${completeTarget.ticketCode}`
+            ? `${t('maintenance.completeModalTitle')} · ${completeTarget.ticketCode}`
             : ''
         }
         onClose={() => setCompleteTarget(null)}
@@ -518,11 +549,17 @@ export function MaintenanceView({
           noValidate
           onSubmit={handleCompleteSubmit}
         >
+          {completeTarget && (
+            <p className="maint-summary">
+              {localizeLabel(completeTarget.equipment, lang)} · {t('maintenance.fieldRoom')}{' '}
+              {completeTarget.roomCode}
+              <span className="cell-sub">{localizeLabel(completeTarget.description, lang)}</span>
+            </p>
+          )}
           <div className="stack-col">
             <Input
               id="complete-result"
               label={t('maintenance.fieldResolution')}
-              placeholder={t('maintenance.fieldResolutionPlaceholder')}
               value={resolutionNote}
               onChange={(e) => {
                 setResolutionNote(e.target.value);
@@ -543,10 +580,13 @@ export function MaintenanceView({
         </form>
       </Modal>
 
-      {/* Modal: Create Ticket */}
       <Modal
         open={createOpen}
-        title={t('maintenance.modalCreateTitle')}
+        title={
+          isStudent
+            ? t('maintenance.modalCreateTitleRoom', { room: studentRoomCode })
+            : t('maintenance.modalCreateTitle')
+        }
         onClose={() => setCreateOpen(false)}
         footer={
           <>
@@ -560,80 +600,63 @@ export function MaintenanceView({
         }
       >
         <form id="create-ticket-form" className="form-grid" noValidate onSubmit={handleCreateSubmit}>
-          <div className="settings-grid-2">
-            {isStudent ? (
-              <Input
-                id="tk-room"
-                label={t('maintenance.fieldRoom')}
-                value={`${t('maintenance.fieldRoom')} ${studentRoomCode}`}
-                disabled
-              />
-            ) : (
+          {!isStudent && (
+            <div className="settings-grid-2">
               <Select
                 id="tk-room"
                 label={t('maintenance.fieldRoom')}
                 value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value)}
+                onChange={(e) => {
+                  setRoomCode(e.target.value);
+                  setReportedBy(managerName);
+                }}
                 options={roomOptions}
               />
-            )}
+              <Select
+                id="tk-reporter"
+                label={t('maintenance.fieldReporter')}
+                value={reportedBy}
+                onChange={(e) => setReportedBy(e.target.value)}
+                options={reporterOptions}
+              />
+            </div>
+          )}
+          <div className="settings-grid-2">
             <Select
               id="tk-category"
               label={t('maintenance.fieldCategory')}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              options={EQUIPMENT_CATEGORIES.map((c) => ({
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setEquipment(EQUIPMENT[e.target.value][0]);
+              }}
+              options={CATEGORIES.map((c) => ({
                 value: c,
                 label: localizeLabel(c, lang),
               }))}
             />
-          </div>
-          <div className="settings-grid-2">
-            <div className="stack-col">
-              <Input
-                id="tk-reporter"
-                label={t('maintenance.fieldReporter')}
-                value={isStudent ? (user?.fullName ?? '') : reportedBy}
-                onChange={(e) => {
-                  setReportedBy(e.target.value);
-                  if (ticketErrors.reportedBy) {
-                    setTicketErrors((prev) => ({ ...prev, reportedBy: '' }));
-                  }
-                }}
-                disabled={isStudent}
-              />
-              {ticketErrors.reportedBy && (
-                <span className="field-error">{ticketErrors.reportedBy}</span>
-              )}
-            </div>
             <Select
-              id="tk-priority"
-              label={t('maintenance.fieldPriority')}
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as MaintenancePriority)}
-              options={[
-                { value: 'urgent', label: t('maintenancePriority.urgent') },
-                { value: 'medium', label: t('maintenancePriority.medium') },
-                { value: 'low', label: t('maintenancePriority.low') },
-              ]}
-            />
-          </div>
-          <div className="stack-col">
-            <Input
               id="tk-equipment"
               label={t('maintenance.fieldEquipment')}
-              placeholder={t('maintenance.fieldEquipmentPlaceholder')}
               value={equipment}
-              onChange={(e) => {
-                setEquipment(e.target.value);
-                if (ticketErrors.equipment) {
-                  setTicketErrors((prev) => ({ ...prev, equipment: '' }));
-                }
-              }}
+              onChange={(e) => setEquipment(e.target.value)}
+              options={EQUIPMENT[category].map((item) => ({
+                value: item,
+                label: localizeLabel(item, lang),
+              }))}
             />
-            {ticketErrors.equipment && (
-              <span className="field-error">{ticketErrors.equipment}</span>
-            )}
+          </div>
+          <div className="ui-field">
+            <span className="ui-field__label">{t('maintenance.fieldPriority')}</span>
+            <SegmentedTabs
+              value={priority}
+              onChange={setPriority}
+              options={[
+                { value: 'low', label: t('maintenancePriority.low') },
+                { value: 'medium', label: t('maintenancePriority.medium') },
+                { value: 'urgent', label: t('maintenancePriority.urgent') },
+              ]}
+            />
           </div>
           <div className="stack-col">
             <Input
@@ -642,14 +665,10 @@ export function MaintenanceView({
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
-                if (ticketErrors.description) {
-                  setTicketErrors((prev) => ({ ...prev, description: '' }));
-                }
+                if (descriptionError) setDescriptionError(null);
               }}
             />
-            {ticketErrors.description && (
-              <span className="field-error">{ticketErrors.description}</span>
-            )}
+            {descriptionError && <span className="field-error">{descriptionError}</span>}
           </div>
         </form>
       </Modal>

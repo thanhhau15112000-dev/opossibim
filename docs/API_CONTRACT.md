@@ -81,10 +81,10 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 | Method | Endpoint | Quyền | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `GET`, `PUT` | `/api/students/me` | `STUDENT` | Hồ sơ của chính sinh viên. Mã SV và giới tính chỉ đặt một lần |
-| `GET` | `/api/registrations/options` | `STUDENT` | Kỳ đang mở (kỳ hiện tại và kỳ kế), tòa và loại phòng thuộc khu của sinh viên |
+| `GET` | `/api/registrations/options` | `STUDENT` | Kỳ đang mở (kỳ hiện tại và kỳ kế) kèm ngày bắt đầu, kết thúc. Tòa thuộc khu của sinh viên, mỗi loại phòng kèm khoảng giá, số người/phòng và số giường đang trống |
 | `GET` | `/api/registrations` | `ADMIN` (tất cả), `STUDENT` (của mình) | Kèm `needsBed`: đơn đã duyệt, chưa có lần ở và sinh viên chưa ở đâu |
-| `POST` | `/api/registrations` | `STUDENT` | Nộp đơn. Mỗi kỳ chỉ một đơn chờ duyệt hoặc đã duyệt |
-| `PATCH` | `/api/registrations/:id/approve`, `/reject` | `ADMIN` | Chỉ xử lý đơn đang chờ. Từ chối bắt buộc `reason` |
+| `POST` | `/api/registrations` | `STUDENT` | Nộp đơn: `semester`, `buildingId`, `desiredRoomType`, `priorityGroup`, `note` (không bắt buộc, tối đa 300 ký tự), `agreeRules: true`. Mỗi kỳ chỉ một đơn chờ duyệt hoặc đã duyệt |
+| `PATCH` | `/api/registrations/:id/approve`, `/reject` | `ADMIN` | Chỉ xử lý đơn đang chờ. Duyệt nhận `note` không bắt buộc (tối đa 300 ký tự), từ chối bắt buộc `reason`. Ghi chú hoặc lý do đi kèm thông báo gửi sinh viên |
 | `GET` | `/api/rooms/:id/beds` | `ADMIN` | Giường của phòng kèm người đang ở |
 | `GET` | `/api/beds/available?registrationId=` | `ADMIN` | Giường trống, đúng khu, không bảo trì; giường đúng nguyện vọng xếp trước |
 | `PATCH` | `/api/beds/:id` | `ADMIN` | Bật/tắt bảo trì giường (`maintenance`) |

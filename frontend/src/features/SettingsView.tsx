@@ -9,9 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { USER_ROLES } from '@opossibim/shared';
 import { toast } from 'sonner';
 import { useAuth } from '../context/authHelpers';
-import { Avatar, Badge, Button, Card, Input } from '../components/ui';
+import { Avatar, Badge, Button, Card, Input, Select } from '../components/ui';
 import { ELECTRIC_UNIT_PRICE, WATER_UNIT_PRICE } from '../data/mockData';
 import './features.css';
+
+const DUE_DAYS = [5, 10, 15, 20];
 
 export function SettingsView() {
   const { t } = useTranslation();
@@ -35,8 +37,8 @@ export function SettingsView() {
   // Operations & Pricing state
   const [electricPrice, setElectricPrice] = useState(String(ELECTRIC_UNIT_PRICE));
   const [waterPrice, setWaterPrice] = useState(String(WATER_UNIT_PRICE));
-  const [meterCutoffDay, setMeterCutoffDay] = useState('25');
-  const [dueDay, setDueDay] = useState('20');
+  // Readings close at month end and invoices go out on the 1st, so only the due day is a choice.
+  const [dueDay, setDueDay] = useState('15');
   const [configSaved, setConfigSaved] = useState(false);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,10 +59,6 @@ export function SettingsView() {
     if (!/^(0|\+84)[0-9\s]{8,12}$/.test(phone.trim())) {
       errs.phone = t('residents.errPhoneInvalid');
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errs.email = t('settings.errEmailInvalid');
-    }
-
     if (Object.keys(errs).length > 0) {
       setProfileErrors(errs);
       return;
@@ -101,7 +99,7 @@ export function SettingsView() {
             ) : (
               <Avatar name={`${lastName} ${firstName}`} size="lg" />
             )}
-            <div className="stack-col" style={{ gap: 4 }}>
+            <div>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -117,7 +115,6 @@ export function SettingsView() {
               >
                 {t('settings.changeAvatar')}
               </Button>
-              <span className="cell-sub">{t('settings.avatarHint')}</span>
             </div>
           </div>
 
@@ -161,32 +158,14 @@ export function SettingsView() {
                   <span className="field-error">{profileErrors.phone}</span>
                 )}
               </div>
-              <div className="stack-col">
-                <Input
-                  id="acc-email"
-                  type="email"
-                  label={t('settings.email')}
-                  value={email}
-                  readOnly
-                />
-                {profileErrors.email && (
-                  <span className="field-error">{profileErrors.email}</span>
-                )}
-              </div>
+              <Input
+                id="acc-email"
+                type="email"
+                label={t('settings.email')}
+                value={email}
+                readOnly
+              />
             </div>
-
-            <Input
-              id="acc-role"
-              label={t('settings.role')}
-              value={
-                isAdmin
-                  ? t('settings.roleValue')
-                  : user?.role === USER_ROLES.TECHNICIAN
-                    ? t('auth.roleTech')
-                    : t('auth.roleStudent')
-              }
-              disabled
-            />
 
             <hr className="settings-divider" />
 
@@ -214,10 +193,6 @@ export function SettingsView() {
             </div>
             {configSaved && <Badge tone="success">{t('common.saved')}</Badge>}
           </div>
-
-          <p className="cell-sub">{t('settings.operationsSubtitle')}</p>
-
-          <hr className="settings-divider" />
 
           <form className="form-grid" onSubmit={handleSaveOperations}>
             <div className="settings-grid-2">
@@ -247,56 +222,19 @@ export function SettingsView() {
               />
             </div>
 
-            <div className="settings-grid-2">
-              <Input
-                id="cfg-cutoff"
-                type="number"
-                min={1}
-                max={28}
-                label={t('settings.meterCutoffDay')}
-                value={meterCutoffDay}
-                onChange={(e) => {
-                  setConfigSaved(false);
-                  setMeterCutoffDay(e.target.value);
-                }}
-              />
-              <Input
-                id="cfg-due"
-                type="number"
-                min={1}
-                max={28}
-                label={t('settings.paymentDueDay')}
-                value={dueDay}
-                onChange={(e) => {
-                  setConfigSaved(false);
-                  setDueDay(e.target.value);
-                }}
-              />
-            </div>
-
-            <div className="drawer-info-card">
-              <div className="drawer-info-row">
-                <span className="cell-sub">{t('settings.previewElec')}</span>
-                <span className="cell-primary tabular-nums">
-                  {Number(electricPrice || 0).toLocaleString('vi-VN')}đ / kWh
-                </span>
-              </div>
-              <div className="drawer-info-row">
-                <span className="cell-sub">{t('settings.previewWater')}</span>
-                <span className="cell-primary tabular-nums">
-                  {Number(waterPrice || 0).toLocaleString('vi-VN')}đ / m³
-                </span>
-              </div>
-              <div className="drawer-info-row">
-                <span className="cell-sub">{t('settings.previewCycle')}</span>
-                <span className="cell-primary tabular-nums">
-                  {t('settings.cycleSummary', {
-                    cutoff: meterCutoffDay,
-                    due: dueDay,
-                  })}
-                </span>
-              </div>
-            </div>
+            <Select
+              id="cfg-due"
+              label={t('settings.paymentDueDay')}
+              value={dueDay}
+              onChange={(e) => {
+                setConfigSaved(false);
+                setDueDay(e.target.value);
+              }}
+              options={DUE_DAYS.map((day) => ({
+                value: String(day),
+                label: t('settings.dueDayValue', { day }),
+              }))}
+            />
 
             <hr className="settings-divider" />
 
