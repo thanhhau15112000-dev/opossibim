@@ -23,3 +23,8 @@
     cursor: pointer;
   }
 }
+
+/* Keep the scrollbar's room so switching to a longer view does not shift the page sideways. */
+html {
+  scrollbar-gutter: stable;
+}

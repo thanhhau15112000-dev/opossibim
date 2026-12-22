@@ -12,7 +12,7 @@ export interface InkTabsProps<T extends string> {
   options: InkTabOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  ariaLabel: string;
+  ariaLabel?: string;
   className?: string;
 }
 

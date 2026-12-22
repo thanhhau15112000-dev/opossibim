@@ -496,7 +496,7 @@ function CreateTicketModal({ rooms, residents, studentRoomCode, onClose, onCreat
             maxLength={300}
             onChange={(e) => { setDescription(e.target.value); setError(false); }}
           />
-          {error && <span className="field-error">{t('common.errRequired')}</span>}
+          <span className="field-error field-error--slot" role="alert">{error && t('common.errRequired')}</span>
         </div>
       </form>
     </Modal>

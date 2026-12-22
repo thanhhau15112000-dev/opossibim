@@ -313,42 +313,6 @@
   border-color: var(--color-border-default);
 }
 
-/* SegmentedTabs */
-.ui-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-}
-
-.ui-segmented__item {
-  border: none;
-  background: transparent;
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.ui-segmented__item:hover {
-  color: var(--color-text-primary);
-}
-
-.ui-segmented__item--active {
-  background: var(--color-selected-bg);
-  color: var(--color-selected-text);
-}
-
-.ui-segmented__item--active:hover {
-  color: var(--color-selected-text);
-}
-
 /* DataTable */
 .ui-table-card {
   overflow: hidden;
@@ -496,6 +460,9 @@
 .ui-modal {
   width: 100%;
   max-width: 500px;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
@@ -516,6 +483,7 @@
 }
 
 .ui-modal__header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -530,10 +498,76 @@
 }
 
 .ui-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 20px;
 }
 
+/* A stable dialog keeps its frame; only the new content fades in. */
+.ui-modal--stable .ui-modal__body > * {
+  animation: ui-fade-in 0.16s ease;
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A thin scrollbar with matching padding keeps the content lined up with the footer buttons. */
+@media (hover: hover) and (pointer: fine) {
+  .ui-modal__body {
+    padding-right: 12px;
+  }
+
+  .ui-modal__body::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .ui-modal__body::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: var(--radius-full);
+  }
+}
+
+.ui-modal__footer > .ui-swap > .ui-swap__view {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Swap.tsx: all variants share one cell, so the largest one sets the size. */
+.ui-swap {
+  display: grid;
+}
+
+.ui-swap__view {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.ui-swap__view[data-active] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal--stable .ui-modal__body > * {
+    animation: none;
+  }
+
+  .ui-swap__view[data-active] {
+    transition: none;
+  }
+}
+
 .ui-modal__footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -724,6 +758,24 @@
 
 .ink-tabs__tab:active {
   transform: scale(0.98);
+}
+
+/* Smaller size for filters and short choices (SegmentedTabs). */
+.ink-tabs--compact .ink-tabs__tab {
+  height: 30px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .ink-tabs__tab {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 374px) {
+  .ink-tabs__tab {
+    padding: 0 6px;
+  }
 }
 
 .ink-tabs__count {

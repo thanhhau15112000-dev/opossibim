@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   Avatar, Badge, Button, ConnectionErrorBanner, DataTable, EmptyState, Input, LoadingSkeleton, Modal,
-  SegmentedTabs, Select, type BadgeTone, type TableColumn,
+  SegmentedTabs, Swap, Select, type BadgeTone, type TableColumn,
 } from '../components/ui';
 import { apiErrorMessage, useApiData } from '../hooks/useApiData';
 import { apiClient } from '../lib/api';
@@ -225,16 +225,15 @@ function AssignBedModal({ registration, onClose, onDone }: { registration: Regis
         </>
       }
     >
-      {loading ? (
-        <LoadingSkeleton rows={2} />
-      ) : beds && beds.length > 0 ? (
+      {loading || (beds && beds.length > 0) ? (
         <div className="form-grid">
           <Select
             id="assign-bed"
             label={t('dorm.reg.bedLabel')}
             value={selected}
+            disabled={loading}
             onChange={(e) => setBedId(e.target.value)}
-            options={beds.map((b) => ({
+            options={(beds ?? []).map((b) => ({
               value: b.id,
               label: `${b.preferred ? '★ ' : ''}${t('dorm.buildingLabel', { code: b.buildingCode })} • ${b.roomCode} • ${b.bedCode} • ${formatMoney(b.monthlyPrice)}`,
             }))}
@@ -266,6 +265,16 @@ function ReviewModal({ registration: r, position, initialDecision, busy, onClose
   const submit = () => { if (valid && !busy) onDecide(decision, trimmed); };
   const insert = (phrase: string) => setText((v) => (v.trim() ? `${v.trim().replace(/[.;,]$/, '')}. ${phrase}` : phrase).slice(0, limit));
 
+  const chips = (kind: Decision) => (
+    <div className="review__chips">
+      {noteTemplates[kind].map((key) => (
+        <button key={key} type="button" className="review__chip" onClick={() => insert(t(`dorm.reg.tpl.${key}`))}>
+          + {t(`dorm.reg.tpl.${key}`)}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <Modal
       open
@@ -275,7 +284,7 @@ function ReviewModal({ registration: r, position, initialDecision, busy, onClose
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant={decision === 'approve' ? 'primary' : 'dark'} disabled={busy || !valid} onClick={submit}>
-            {decision === 'approve' ? t('dorm.reg.confirmApprove') : t('dorm.reg.confirmReject')}
+            <Swap active={decision} views={{ approve: t('dorm.reg.confirmApprove'), reject: t('dorm.reg.confirmReject') }} />
           </Button>
         </>
       }
@@ -308,13 +317,7 @@ function ReviewModal({ registration: r, position, initialDecision, busy, onClose
           <label className="ui-field__label" htmlFor="review-note">
             {decision === 'approve' ? t('dorm.reg.noteLabel') : t('dorm.reg.reasonLabel')}
           </label>
-          <div className="review__chips">
-            {noteTemplates[decision].map((key) => (
-              <button key={key} type="button" className="review__chip" onClick={() => insert(t(`dorm.reg.tpl.${key}`))}>
-                + {t(`dorm.reg.tpl.${key}`)}
-              </button>
-            ))}
-          </div>
+          <Swap active={decision} views={{ approve: chips('approve'), reject: chips('reject') }} />
           <textarea
             id="review-note"
             className="ui-input review__note"
@@ -326,10 +329,11 @@ function ReviewModal({ registration: r, position, initialDecision, busy, onClose
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(); }}
           />
           <span className="review__meta">
-            <span>{t('dorm.reg.sendHint')}</span>
+            {decision === 'reject' && trimmed.length > 0 && trimmed.length < 3
+              ? <span className="field-error">{t('dorm.reg.reasonTooShort')}</span>
+              : <span>{t('dorm.reg.sendHint')}</span>}
             <span className="tabular-nums">{text.length}/{limit}</span>
           </span>
-          {decision === 'reject' && trimmed.length > 0 && trimmed.length < 3 && <span className="field-error">{t('dorm.reg.reasonTooShort')}</span>}
         </div>
       </div>
     </Modal>

@@ -12,12 +12,14 @@ export interface ModalProps {
   footer?: ReactNode;
   /** Extra controls in the header, before the close button. */
   actions?: ReactNode;
+  /** Fixed height in px for dialogs whose content loads or changes view; the body scrolls. */
+  height?: number;
 }
 
 /**
  * Clean modal dialog for add/detail actions.
  */
-export function Modal({ open, title, onClose, children, footer, actions }: ModalProps) {
+export function Modal({ open, title, onClose, children, footer, actions, height }: ModalProps) {
   const { t } = useTranslation();
   if (!open) return null;
 
@@ -31,7 +33,8 @@ export function Modal({ open, title, onClose, children, footer, actions }: Modal
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ui-modal">
+      <div className={`ui-modal${height ? ' ui-modal--stable' : ''}`}
+        style={height ? { height: `min(${height}px, calc(100dvh - 32px))` } : undefined}>
         <div className="ui-modal__header">
           <h2 className="ui-modal__title">{title}</h2>
           {actions && <div className="ui-modal__actions">{actions}</div>}

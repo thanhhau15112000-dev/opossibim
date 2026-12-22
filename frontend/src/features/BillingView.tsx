@@ -12,7 +12,7 @@ import {
   LoadingSkeleton,
   Modal,
   SearchInput,
-  SegmentedTabs,
+  SegmentedTabs, Swap,
   Select,
   type TableColumn,
 } from '../components/ui';
@@ -233,17 +233,25 @@ function InvoiceModal({ id, onClose, onPaid }: { id: string; onClose: () => void
     <Modal
       open
       title={data?.invoiceCode ?? ''}
+      height={640}
       onClose={onClose}
-      footer={data?.status === 'UNPAID' && (confirming ? (
-        <>
-          <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>{t('common.cancel')}</Button>
-          <Button onClick={recordCash} disabled={busy}>
-            {t('billing.confirmCash', { amount: formatMoney(data.totalAmount) })}
-          </Button>
-        </>
-      ) : (
-        <Button variant="outline" onClick={() => setConfirming(true)}>{t('billing.collectCash')}</Button>
-      ))}
+      footer={
+        // Cancel takes the width and place of the button that opened the step, so a double click cannot record cash.
+        <Swap active={data?.status !== 'UNPAID' ? 'close' : confirming ? 'confirm' : 'ask'} views={{
+          close: <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>,
+          ask: <Button variant="outline" onClick={() => setConfirming(true)}>{t('billing.collectCash')}</Button>,
+          confirm: (
+            <>
+              <Button onClick={recordCash} disabled={busy}>
+                {t('billing.confirmCash', { amount: formatMoney(data?.totalAmount ?? 0) })}
+              </Button>
+              <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>
+                <Swap<'cancel' | 'sizer'> active="cancel" views={{ cancel: t('common.cancel'), sizer: t('billing.collectCash') }} />
+              </Button>
+            </>
+          ),
+        }} />
+      }
     >
       {!data ? <LoadingSkeleton rows={3} /> : (
         <div className="bill-detail">
@@ -650,7 +658,7 @@ function TransactionCard({ tx, onDone, onTrace }: { tx: BankTransactionDto; onDo
           <Input id={`note-${tx.id}`} label={t(mode === 'match' ? 'billing.rec.noteMatch' : 'billing.rec.noteClose')}
             value={note} onChange={(e) => { setNote(e.target.value); setError(''); }} maxLength={300}
             autoFocus={mode === 'close'} />
-          {error && <span className="rec-card__error" role="alert">{error}</span>}
+          <span className="rec-card__error field-error--slot" role="alert">{error}</span>
           <div className="rate-form__actions">
             <Button type="button" variant="outline" onClick={() => { setMode(null); setError(''); }} disabled={busy}>
               {t('common.cancel')}
@@ -667,7 +675,7 @@ function TraceModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { data } = useApiData<PaymentEventDto[]>(`/api/bank-transactions/${id}/events`);
   return (
-    <Modal open title={t('invoice.traceTitle')} onClose={onClose}>
+    <Modal open title={t('invoice.traceTitle')} height={440} onClose={onClose}>
       {!data ? <LoadingSkeleton rows={3} /> : <PaymentTimeline events={data} />}
     </Modal>
   );

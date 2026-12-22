@@ -3,7 +3,7 @@ import { ArrowRightLeft, BedSingle, Pencil, Plus, Trash2, Wrench } from 'lucide-
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  Badge, Button, ConnectionErrorBanner, EmptyState, Input, LoadingSkeleton, Modal, Select,
+  Badge, Button, ConnectionErrorBanner, EmptyState, Input, LoadingSkeleton, Modal, Select, Swap,
   type BadgeTone,
 } from '../components/ui';
 import { apiErrorMessage, useApiData } from '../hooks/useApiData';
@@ -193,6 +193,7 @@ function RoomBedsModal({ room, onClose, onChanged }: { room: RoomDto; onClose: (
 
   return (
     <Modal open title={`${room.roomCode} • ${t('dorm.buildingLabel', { code: room.buildingCode })}`} onClose={onClose}
+      height={680}
       actions={!editing && !moving && !editingBed && (
         <Button size="sm" variant="outline" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>{t('dorm.rooms.editRoom')}</Button>
       )}>
@@ -219,6 +220,16 @@ function RoomBedsModal({ room, onClose, onChanged }: { room: RoomDto; onClose: (
                   <Badge tone={bedTone[bedState(selected)]} variant="chip">
                     {selected.studentName ? t('dorm.rooms.bedOccupied') : selected.maintenance ? t('dorm.rooms.bedMaintenance') : t('dorm.rooms.bedEmpty')}
                   </Badge>
+                <div className="table-action-group bed-detail__actions">
+                  {selected.stayId && (
+                    <Button size="sm" variant="outline" icon={<ArrowRightLeft size={14} />} onClick={() => setMoving(selected)}>
+                      {t('dorm.rooms.transfer')}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" icon={<Wrench size={14} />} disabled={busy} onClick={() => void toggleMaintenance(selected)}>
+                    <Swap active={selected.maintenance ? 'end' : 'start'} views={{ end: t('dorm.rooms.endMaintenance'), start: t('dorm.rooms.startMaintenance') }} />
+                  </Button>
+                </div>
                 </div>
                 {selected.stayId ? (
                   <dl className="detail-list">
@@ -237,16 +248,6 @@ function RoomBedsModal({ room, onClose, onChanged }: { room: RoomDto; onClose: (
                     <dt>{t('dorm.rooms.monthlyPrice')}</dt><dd className="tabular-nums">{formatMoney(room.monthlyPrice)}/{t('rooms.perMonthShort')}</dd>
                   </dl>
                 )}
-                <div className="table-action-group bed-detail__actions">
-                  {selected.stayId && (
-                    <Button size="sm" variant="outline" icon={<ArrowRightLeft size={14} />} onClick={() => setMoving(selected)}>
-                      {t('dorm.rooms.transfer')}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" icon={<Wrench size={14} />} disabled={busy} onClick={() => void toggleMaintenance(selected)}>
-                    {selected.maintenance ? t('dorm.rooms.endMaintenance') : t('dorm.rooms.startMaintenance')}
-                  </Button>
-                </div>
               </>
             )}
           </div>
@@ -282,7 +283,12 @@ function EditBedForm({ bed, onCancel, onDone }: { bed: BedDto; onCancel: () => v
       <Input id="edit-bed-code" label={t('dorm.rooms.bedCode')} value={bedCode} maxLength={10} onChange={(e) => setBedCode(e.target.value)} />
       <Select id="edit-bed-maintenance" label={t('dorm.rooms.bedStatus')} value={maintenance} onChange={(e) => setMaintenance(e.target.value)}
         options={[{ value: 'off', label: t('dorm.rooms.bedInUse') }, { value: 'on', label: t('dorm.rooms.bedMaintenance') }]} />
-      {bed.studentName && maintenance === 'on' && <p className="cell-sub">{t('dorm.rooms.bedMaintenanceOccupied', { name: bed.studentName })}</p>}
+      {bed.studentName && (
+        <Swap active={maintenance === 'on' ? 'warn' : 'none'} views={{
+          warn: <span className="cell-sub">{t('dorm.rooms.bedMaintenanceOccupied', { name: bed.studentName })}</span>,
+          none: null,
+        }} />
+      )}
       <p className="cell-sub">{t('dorm.rooms.bedCodeHint')}</p>
       <div className="table-action-group">
         <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
@@ -335,7 +341,8 @@ function EditRoomForm({ room, onCancel, onDone }: { room: RoomDto; onCancel: () 
       <Select id="edit-room-maintenance" label={t('dorm.rooms.roomMaintenance')} value={form.maintenance} onChange={set('maintenance')}
         options={[{ value: 'off', label: t('dorm.rooms.roomActive') }, { value: 'on', label: t('dorm.rooms.state.maintenance') }]} />
       <p className="cell-sub">{t('dorm.rooms.editHint')}</p>
-      {confirmDelete ? (
+      <Swap active={confirmDelete ? 'confirm' : 'idle'} views={{
+        confirm: (
         <div className="room-delete-confirm">
           <span>{t('dorm.rooms.deleteConfirm', { room: room.roomCode })}</span>
           <div className="table-action-group">
@@ -343,13 +350,15 @@ function EditRoomForm({ room, onCancel, onDone }: { room: RoomDto; onCancel: () 
             <Button size="sm" variant="dark" disabled={busy} onClick={() => void remove()}>{t('dorm.rooms.deleteRoom')}</Button>
           </div>
         </div>
-      ) : (
+        ),
+        idle: (
         <div className="table-action-group room-edit-actions">
           <Button variant="ghost" className="room-delete-btn" icon={<Trash2 size={14} />} onClick={() => setConfirmDelete(true)}>{t('dorm.rooms.deleteRoom')}</Button>
           <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
           <Button variant="primary" disabled={busy || !valid} onClick={() => void save()}>{t('common.save')}</Button>
         </div>
-      )}
+        ),
+      }} />
     </div>
   );
 }
