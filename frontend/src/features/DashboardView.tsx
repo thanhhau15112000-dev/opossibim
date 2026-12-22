@@ -36,7 +36,7 @@ function countBeds(room: RoomDto, into: BedCount) {
 
 /** ADMIN home: what needs a decision today, then how full the dorm is. */
 export function DashboardView({ rooms, registrations }: DashboardViewProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const beds = useMemo(() => {
@@ -70,15 +70,6 @@ export function DashboardView({ rooms, registrations }: DashboardViewProps) {
   const queue = useMemo(() => pendingQueue(registrations ?? []), [registrations]);
   const needsBed = (registrations ?? []).filter((r) => r.needsBed).length;
   const oldestWait = queue.reduce((max, r) => (r.submittedAt ? Math.max(max, daysSinceVn(r.submittedAt)) : max), 0);
-
-  const lang = i18n.language === 'en' ? 'en' : 'vi';
-  const chartData = useMemo(
-    () => Object.fromEntries(Object.entries(revenueChartByPeriod).map(([key, rows]) => [
-      key,
-      rows.map((row) => ({ ...row, label: localizeLabel(row.label, lang) })),
-    ])),
-    [lang],
-  );
 
   if (!rooms || !registrations) return <LoadingSkeleton rows={6} />;
 
@@ -204,22 +195,36 @@ export function DashboardView({ rooms, registrations }: DashboardViewProps) {
         )}
       </Card>
 
-      {import.meta.env.MODE === 'staging' && (
-        <BarChartCard
-          title={t('dashboard.revenueChartTitle')}
-          dataByPeriod={chartData}
-          periodOptions={[
-            { value: '6m', label: t('dashboard.period6m') },
-            { value: '12m', label: t('dashboard.period12m') },
-          ]}
-          periodAriaLabel={t('dashboard.periodAria')}
-          unitLabel={t('common.millionUnit')}
-          primarySeriesLabel={t('dashboard.seriesRoomFee')}
-          secondarySeriesLabel={t('dashboard.seriesUtilityFee')}
-          totalLabel={t('dashboard.seriesTotal')}
-        />
-      )}
+      {import.meta.env.MODE === 'staging' && <SampleRevenueChart />}
     </div>
+  );
+}
+
+/** Sample figures, rendered on staging only so they stay out of the production bundle. */
+function SampleRevenueChart() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'vi';
+  const chartData = useMemo(
+    () => Object.fromEntries(Object.entries(revenueChartByPeriod).map(([key, rows]) => [
+      key,
+      rows.map((row) => ({ ...row, label: localizeLabel(row.label, lang) })),
+    ])),
+    [lang],
+  );
+  return (
+    <BarChartCard
+      title={t('dashboard.revenueChartTitle')}
+      dataByPeriod={chartData}
+      periodOptions={[
+        { value: '6m', label: t('dashboard.period6m') },
+        { value: '12m', label: t('dashboard.period12m') },
+      ]}
+      periodAriaLabel={t('dashboard.periodAria')}
+      unitLabel={t('common.millionUnit')}
+      primarySeriesLabel={t('dashboard.seriesRoomFee')}
+      secondarySeriesLabel={t('dashboard.seriesUtilityFee')}
+      totalLabel={t('dashboard.seriesTotal')}
+    />
   );
 }
 
