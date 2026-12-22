@@ -95,6 +95,7 @@ function DueInvoice({ id, onPaid }: { id: string; onPaid: () => void }) {
     setBusy(true);
     try {
       await logEvent(id, 'TRANSFER_CLAIMED');
+      setQrOpen(false);
       reload();
     } catch (error) {
       toast.error(apiErrorMessage(t, error));
@@ -120,7 +121,7 @@ function DueInvoice({ id, onPaid }: { id: string; onPaid: () => void }) {
 
       <InvoiceLines items={data.items} total={data.totalAmount} />
 
-      {waiting ? (
+      {waiting && (
         <div className="mypay-wait" role="status">
           <span className="mypay-wait__pulse" aria-hidden="true" />
           <div className="stack-col">
@@ -128,17 +129,20 @@ function DueInvoice({ id, onPaid }: { id: string; onPaid: () => void }) {
             <span className="cell-sub">{t('myBilling.checkingSince', { time: formatDateTime(data.claimedAt) })}</span>
           </div>
         </div>
-      ) : data.payTo ? (
+      )}
+
+      {/* The QR stays reachable while waiting: the claim may have been a mistake or the transfer may have failed. */}
+      {data.payTo ? (
         <>
           {qrOpen && <PayPanel payTo={data.payTo} />}
           <div className="mypay-card__actions">
-            <Button variant={qrOpen ? 'outline' : 'primary'} onClick={toggleQr}>
-              {qrOpen ? t('myBilling.hideQr') : t('myBilling.pay')}
+            <Button variant={qrOpen || waiting ? 'outline' : 'primary'} onClick={toggleQr}>
+              {qrOpen ? t('myBilling.hideQr') : t(waiting ? 'myBilling.showAgain' : 'myBilling.pay')}
             </Button>
-            {qrOpen && <Button onClick={claim} disabled={busy}>{t('myBilling.claim')}</Button>}
+            {qrOpen && !waiting && <Button onClick={claim} disabled={busy}>{t('myBilling.claim')}</Button>}
           </div>
         </>
-      ) : (
+      ) : !waiting && (
         <p className="cell-sub">{t('myBilling.noBank')}</p>
       )}
     </Card>

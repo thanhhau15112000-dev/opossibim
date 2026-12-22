@@ -88,6 +88,15 @@ export function createInvoiceService(db: D1Database, payee?: Payee) {
     return Boolean(row?.closed);
   }
 
+  /**
+   * The only month that may be closed next, or null before the first close. Readings carry over from the latest
+   * earlier month, so closing an older or a skipped-ahead month would bill the same usage twice.
+   */
+  async function nextToClose() {
+    const row = await db.prepare('SELECT max(period_start) AS latest FROM utility_readings').first<{ latest: string | null }>();
+    return row?.latest ? monthRange(row.latest.slice(0, 7)).end.slice(0, 7) : null;
+  }
+
   function checkMonthEnded(month: string) {
     const { end } = monthRange(month);
     if (end > todayVn()) throw new HttpError(400, 'PERIOD_NOT_ENDED');
@@ -120,8 +129,10 @@ export function createInvoiceService(db: D1Database, payee?: Payee) {
     /** What the close screen needs: the rate, the rooms with their carried-over readings, and whether it is done. */
     async period(month: string) {
       const { start, end } = monthRange(month);
-      const [rate, rooms, closed] = await Promise.all([rateFor(start), periodRooms(start, end), isClosed(month, start)]);
-      return { month, ended: end <= todayVn(), closed, rate, rooms };
+      const [rate, rooms, closed, nextMonth] = await Promise.all([
+        rateFor(start), periodRooms(start, end), isClosed(month, start), nextToClose(),
+      ]);
+      return { month, ended: end <= todayVn(), closed, nextMonth, rate, rooms };
     },
 
     /**
@@ -133,6 +144,8 @@ export function createInvoiceService(db: D1Database, payee?: Payee) {
       const { start, end, dueDate } = monthRange(month);
       checkMonthEnded(month);
       if (await isClosed(month, start)) throw new HttpError(409, 'PERIOD_CLOSED');
+      const next = await nextToClose();
+      if (next && month !== next) throw new HttpError(409, 'PERIOD_OUT_OF_ORDER');
       const rate = await rateFor(start);
       if (!rate) throw new HttpError(409, 'RATE_MISSING');
 

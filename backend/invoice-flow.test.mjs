@@ -59,6 +59,7 @@ try {
   const { data: period } = await json(await call('/api/invoices/period?month=2025-10', { cookie: admin }), 200);
   assert.deepEqual(period.rooms.map((r) => [r.roomCode, r.residents, r.electricOld]), [['A-101', 2, null], ['B-201', 1, null]]);
   assert.equal(period.closed, false);
+  assert.equal(period.nextMonth, null, 'any month may be the first one closed');
   const readings = [
     { roomId: 'demo-a101', electricOld: 100, electricNew: 150, waterOld: 10, waterNew: 13 },
     { roomId: 'demo-b201', electricOld: 200, electricNew: 230, waterOld: 40, waterNew: 42 },
@@ -178,6 +179,17 @@ try {
   assert.equal(one("SELECT electric_old n FROM utility_readings WHERE room_id='demo-a101' AND period_start='2025-11-01'").n, 150,
     'a carried reading ignores the old value sent by the client');
   console.log('08. Readings carry over, client old value ignored, empty room usage flagged: PASS');
+
+  // 9. Months close in order, so no usage is billed twice: earlier or skipped-ahead months are refused.
+  const readingCount = () => one('SELECT count(*) n FROM utility_readings').n;
+  const before = readingCount();
+  for (const month of ['2025-09', '2026-01']) {
+    const res = await call('/api/invoices/period', { method: 'POST', cookie: admin, body: { month, readings } });
+    assert.equal((await json(res, 409)).code, 'PERIOD_OUT_OF_ORDER');
+  }
+  assert.equal(readingCount(), before, 'a refused month writes nothing');
+  assert.equal((await json(await call('/api/invoices/period?month=2025-09', { cookie: admin }), 200)).data.nextMonth, '2025-12');
+  console.log('09. Only the month after the latest closed one can be closed: PASS');
 } finally {
   close();
 }

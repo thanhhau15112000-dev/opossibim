@@ -142,8 +142,8 @@ QR chỉ dành cho chủ hóa đơn chưa trả. Xem lại trạng thái bằng 
 | :--- | :--- | :--- | :--- |
 | `GET /api/utility-rates` | ADMIN, STUDENT | | Lịch sử đơn giá, mới nhất trước |
 | `POST /api/utility-rates` | ADMIN | `effectiveFrom` (`YYYY-MM-01`), `electricPrice`, `waterPrice` | 201. Trùng tháng bắt đầu: 409 `RATE_EXISTS` |
-| `GET /api/invoices/period?month=YYYY-MM` | ADMIN | | Đơn giá áp dụng, các phòng cần chốt kèm số người ở và chỉ số cũ (`null` nếu là lần đọc đầu), cờ `ended`, `closed` |
-| `POST /api/invoices/period` | ADMIN | `month`, `readings[]`: `roomId`, `electricNew`, `waterNew`; `electricOld`, `waterOld` chỉ cho lần đọc đầu | 201 `{ invoices, rooms, unbilled[] }`. Lỗi: 400 `PERIOD_NOT_ENDED`, `READINGS_MISSING`, `READING_LOWER`; 409 `RATE_MISSING`, `PERIOD_CLOSED` |
+| `GET /api/invoices/period?month=YYYY-MM` | ADMIN | | Đơn giá áp dụng, các phòng cần chốt kèm số người ở và chỉ số cũ (`null` nếu là lần đọc đầu), cờ `ended`, `closed`, và `nextMonth` là kỳ duy nhất được chốt tiếp (`null` khi chưa chốt kỳ nào) |
+| `POST /api/invoices/period` | ADMIN | `month`, `readings[]`: `roomId`, `electricNew`, `waterNew`; `electricOld`, `waterOld` chỉ cho lần đọc đầu | 201 `{ invoices, rooms, unbilled[] }`. Lỗi: 400 `PERIOD_NOT_ENDED`, `READINGS_MISSING`, `READING_LOWER`; 409 `RATE_MISSING`, `PERIOD_CLOSED`, `PERIOD_OUT_OF_ORDER` (khác kỳ liền sau kỳ đã chốt gần nhất) |
 | `GET /api/invoices?month=` | ADMIN (theo tháng), STUDENT (của mình) | | Danh sách kèm phòng, cách trả, lần báo đã chuyển gần nhất (`claimedAt`) |
 | `GET /api/invoices/:id` | ADMIN, chủ hóa đơn | | Dòng tiền, lịch sử thanh toán, `payTo` (ngân hàng, tài khoản, số tiền, nội dung) chỉ cho chủ hóa đơn chưa trả. Không phải chủ: 404 |
 | `POST /api/invoices/:id/events` | Chủ hóa đơn | `type`: `QR_OPENED`, `QR_CLOSED`, `TRANSFER_CLAIMED` | 204. Không đổi trạng thái hóa đơn. Hóa đơn đã trả: 409 `ALREADY_PAID` |

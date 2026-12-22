@@ -280,6 +280,8 @@ export interface PeriodDto {
   month: string;
   ended: boolean;
   closed: boolean;
+  /** The only month that can be closed next; null before the first close. */
+  nextMonth: string | null;
   rate: UtilityRateDto | null;
   rooms: PeriodRoomDto[];
 }

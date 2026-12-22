@@ -200,7 +200,9 @@ function MonthSelect({ month, months, onMonth }: { month: string; months: string
       aria-label={t('billing.periodLabel')}
       value={month}
       onChange={(e) => onMonth(e.target.value)}
-      options={months.map((m) => ({ value: m, label: t('billing.periodValue', { value: monthLabel(m) }) }))}
+      // The next month to close can be older than the listed ones; it still has to show as selected.
+      options={(months.includes(month) ? months : [...months, month])
+        .map((m) => ({ value: m, label: t('billing.periodValue', { value: monthLabel(m) }) }))}
     />
   );
 }
@@ -388,6 +390,9 @@ function ClosePeriodTab({ month, months, onMonth, onClosed }: {
     return <EmptyState title={t('apiErrors.GENERIC')} action={<Button variant="outline" onClick={reload}>{t('common.retry')}</Button>} />;
   }
   if (!data) return null;
+  const nextMonth = !data.closed && data.nextMonth !== month ? data.nextMonth : null;
+  // A month older than the next one to close can never be closed: a later month already is.
+  const tooOld = nextMonth !== null && month < nextMonth;
 
   return (
     <div className="close">
@@ -409,6 +414,22 @@ function ClosePeriodTab({ month, months, onMonth, onClosed }: {
             )}
           </div>
           <Button variant="outline" onClick={onClosed}>{t('billing.close.seeInvoices')}</Button>
+        </Card>
+      ) : nextMonth ? (
+        <Card className="close-done">
+          <div className="stack-col">
+            <span className="cell-primary">
+              {tooOld
+                ? t('billing.close.pastTitle', { value: monthLabel(month) })
+                : t('billing.close.orderTitle', { value: monthLabel(nextMonth) })}
+            </span>
+            <span className="cell-sub">{t(tooOld ? 'billing.close.pastHint' : 'billing.close.orderHint')}</span>
+          </div>
+          {!tooOld && nextMonth <= months[0] && (
+            <Button variant="outline" onClick={() => onMonth(nextMonth)}>
+              {t('billing.close.goNext', { value: monthLabel(nextMonth) })}
+            </Button>
+          )}
         </Card>
       ) : rooms.length === 0 ? (
         <EmptyState title={t('billing.close.noRooms', { value: monthLabel(month) })} />
