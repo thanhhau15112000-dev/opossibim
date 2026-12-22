@@ -110,11 +110,11 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 | Phòng | `/api/rooms` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Giường | `/api/beds` | `ADMIN` (CRUD), đọc theo phạm vi bên dưới | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Lưu trú | `/api/stays` | `ADMIN` | `POST /:id/check-out` (sau khi có hóa đơn cuối) |
-| Bảng giá | `/api/utility-rates` | ADMIN đặt giá, sinh viên xem lịch sử | `GET /`, `POST /` |
-| Chỉ số | `/api/utility-readings` | ADMIN chốt, sinh viên xem kỳ liên quan | `GET /`, `POST /` (chỉ số mới sau lần khởi tạo) |
-| Đối soát | `/api/bank-transactions` | ADMIN ghép giao dịch đúng số tiền, ghi lý do | `GET /`, `POST /:id/match` |
-| Hóa đơn | `/api/invoices` | ADMIN phát hành và ghi nhận tiền mặt, STUDENT xem hóa đơn cá nhân | `GET /`, `POST /`, `POST /:id/cash-payment`, `GET /:id/qr` (QR dự kiến) |
-| [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (dự kiến) |
+| Bảng giá | `/api/utility-rates` | ADMIN đặt giá, sinh viên xem lịch sử | `GET /`, `POST /` (đã có) |
+| Chốt kỳ | `/api/invoices/period` | `ADMIN` | `GET ?month=`, `POST /` (đã có, xem mục 4) |
+| Đối soát | `/api/bank-transactions` | `ADMIN` | `GET ?status=`, `GET /:id/events`, `POST /:id/match`, `POST /:id/close` (đã có) |
+| Hóa đơn | `/api/invoices` | ADMIN xem và thu tiền mặt, STUDENT xem hóa đơn của mình | `GET /`, `GET /:id`, `POST /:id/events`, `POST /:id/cash-payment` (đã có) |
+| [SePay](SEPAY.md) | `/api/webhooks/sepay` | Xác minh chữ ký SePay | `POST /` (đã có) |
 | Bảo trì | `/api/maintenance` | `STUDENT` (tạo, xem phiếu của mình, đọc phiếu chia sẻ trong phòng đang ở), `ADMIN` (xem tất cả, đổi trạng thái) | `GET /`, `POST /`, `PATCH /:id/status` |
 | Sơ đồ phòng | `/api/rooms/overview` | `ADMIN` | `GET` theo `buildingId`, `floor`, `genderType`, `status` |
 | Tra cứu nơi ở | `/api/students/locations` | `ADMIN` | `GET ?search=...` theo mã hoặc họ tên, trả chỗ ở hiện tại hoặc `null` |
@@ -135,3 +135,22 @@ QR chỉ dành cho chủ hóa đơn chưa trả. Xem lại trạng thái bằng 
 - Đối soát thủ công nhận mã hóa đơn và lý do. Nếu giao dịch đã dùng hoặc hóa đơn đã trả, trả 409. Cả hai đường ghi dùng [cùng quy tắc khóa và ghi thu](SEPAY.md).
 - `POST /api/invoices/:id/cash-payment` không nhận số tiền: máy chủ ghi thu đủ hóa đơn với `method = CASH` và người thu là quản lý đang đăng nhập. Hóa đơn đã trả trả 409.
 - Hồ sơ sinh viên có thêm `emergencyName` và `emergencyPhone` (người thân liên hệ khi khẩn cấp). Sinh viên tự cập nhật được, quản lý xem được.
+
+## 4. Khoản thu và thanh toán
+
+| Endpoint | Quyền | Body / query | Kết quả và lỗi |
+| :--- | :--- | :--- | :--- |
+| `GET /api/utility-rates` | ADMIN, STUDENT | | Lịch sử đơn giá, mới nhất trước |
+| `POST /api/utility-rates` | ADMIN | `effectiveFrom` (`YYYY-MM-01`), `electricPrice`, `waterPrice` | 201. Trùng tháng bắt đầu: 409 `RATE_EXISTS` |
+| `GET /api/invoices/period?month=YYYY-MM` | ADMIN | | Đơn giá áp dụng, các phòng cần chốt kèm số người ở và chỉ số cũ (`null` nếu là lần đọc đầu), cờ `ended`, `closed` |
+| `POST /api/invoices/period` | ADMIN | `month`, `readings[]`: `roomId`, `electricNew`, `waterNew`; `electricOld`, `waterOld` chỉ cho lần đọc đầu | 201 `{ invoices, rooms, unbilled[] }`. Lỗi: 400 `PERIOD_NOT_ENDED`, `READINGS_MISSING`, `READING_LOWER`; 409 `RATE_MISSING`, `PERIOD_CLOSED` |
+| `GET /api/invoices?month=` | ADMIN (theo tháng), STUDENT (của mình) | | Danh sách kèm phòng, cách trả, lần báo đã chuyển gần nhất (`claimedAt`) |
+| `GET /api/invoices/:id` | ADMIN, chủ hóa đơn | | Dòng tiền, lịch sử thanh toán, `payTo` (ngân hàng, tài khoản, số tiền, nội dung) chỉ cho chủ hóa đơn chưa trả. Không phải chủ: 404 |
+| `POST /api/invoices/:id/events` | Chủ hóa đơn | `type`: `QR_OPENED`, `QR_CLOSED`, `TRANSFER_CLAIMED` | 204. Không đổi trạng thái hóa đơn. Hóa đơn đã trả: 409 `ALREADY_PAID` |
+| `POST /api/invoices/:id/cash-payment` | ADMIN | | 204. Đã trả: 409 `ALREADY_PAID` |
+| `GET /api/bank-transactions?status=` | ADMIN | `REVIEW` (mặc định), `MATCHED`, `CLOSED` | Giao dịch kèm mã hóa đơn gợi ý (bỏ dấu gạch, khoảng trắng trong nội dung rồi tìm mã) |
+| `POST /api/bank-transactions/:id/match` | ADMIN | `invoiceCode`, `note` (3-300 ký tự) | 204. 409 `TRANSACTION_CLOSED`, `ALREADY_PAID`, `AMOUNT_MISMATCH` |
+| `POST /api/bank-transactions/:id/close` | ADMIN | `note` | 204. Dùng cho chuyển thừa, chuyển nhầm. Đã xử lý: 409 `TRANSACTION_CLOSED` |
+| `GET /api/bank-transactions/:id/events` | ADMIN | | Lịch sử của một giao dịch, kể cả trước khi ghép |
+
+Chốt kỳ ghi chỉ số, hóa đơn, dòng tiền, sự kiện `ISSUED` và thông báo trong một lần ghi. Mã hóa đơn có dạng `KTX{YYYYMM}{NNN}`, không có dấu gạch, hạn trả ngày 15 tháng sau. Mọi bước thanh toán ghi vào `payment_events` cùng lần ghi với chính bước đó.

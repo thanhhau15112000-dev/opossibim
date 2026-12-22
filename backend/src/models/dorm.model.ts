@@ -54,4 +54,5 @@ export type CheckInInput = z.infer<typeof checkInSchema>;
 export type TransferInput = z.infer<typeof transferSchema>;
 
 /** Notification types. The UI renders each from i18n; `message` carries only the detail (codes, reason). */
-export type NotificationType = 'REGISTRATION_APPROVED' | 'REGISTRATION_REJECTED' | 'CHECKED_IN' | 'TRANSFERRED';
+export type NotificationType =
+  | 'REGISTRATION_APPROVED' | 'REGISTRATION_REJECTED' | 'CHECKED_IN' | 'TRANSFERRED' | 'INVOICE_ISSUED' | 'PAYMENT';

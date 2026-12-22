@@ -5,6 +5,7 @@ import { createAuthController } from './controllers/auth.controller.js';
 import {
   createNotificationController, createRegistrationController, createStayController, createStudentController,
 } from './controllers/dorm.controller.js';
+import { createInvoiceController } from './controllers/invoice.controller.js';
 import { createRoomController } from './controllers/room.controller.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 import { requireSession, sameOrigin } from './middlewares/session.js';
@@ -12,8 +13,10 @@ import { publicAuthRoutes, sessionAuthRoutes } from './routes/auth.routes.js';
 import {
   bedRoutes, notificationRoutes, registrationRoutes, stayRoutes, studentRoutes,
 } from './routes/dorm.routes.js';
+import { bankTransactionRoutes, invoiceRoutes, rateRoutes } from './routes/invoice.routes.js';
 import { roomRoutes } from './routes/room.routes.js';
 import { createAuthService } from './services/auth.service.js';
+import { createInvoiceService, type Payee } from './services/invoice.service.js';
 import { createNotificationService } from './services/notification.service.js';
 import { createRegistrationService } from './services/registration.service.js';
 import { createRoomService } from './services/room.service.js';
@@ -22,17 +25,20 @@ import { createStudentService } from './services/student.service.js';
 
 export interface AppConfig {
   sepay?: { secret: string; account: string };
+  /** Bank and account students transfer to; shown with the invoice amount and code. */
+  payee?: Payee;
   db: D1Database;
   googleClientId: string;
   appOrigin: string;
 }
 
 /** Builds the API without Worker-only imports, so tests can run it on Node with a D1 stand-in. */
-export function createApp({ db, googleClientId, appOrigin, sepay }: AppConfig) {
+export function createApp({ db, googleClientId, appOrigin, sepay, payee }: AppConfig) {
   const authService = createAuthService(db, googleClientId);
   const auth = createAuthController(authService, appOrigin);
   const rooms = createRoomController(createRoomService(db));
   const stays = createStayController(createStayService(db));
+  const invoices = createInvoiceController(createInvoiceService(db, payee));
 
   const app = express();
   app.disable('x-powered-by');
@@ -53,6 +59,9 @@ export function createApp({ db, googleClientId, appOrigin, sepay }: AppConfig) {
   app.use('/api/stays', stayRoutes(stays));
   app.use('/api/students', studentRoutes(createStudentController(createStudentService(db))));
   app.use('/api/registrations', registrationRoutes(createRegistrationController(createRegistrationService(db))));
+  app.use('/api/invoices', invoiceRoutes(invoices));
+  app.use('/api/utility-rates', rateRoutes(invoices));
+  app.use('/api/bank-transactions', bankTransactionRoutes(invoices));
   app.use('/api/notifications', notificationRoutes(createNotificationController(createNotificationService(db))));
 
   app.use(notFound);

@@ -41,14 +41,25 @@ export function sepayWebhook(db: D1Database, secret: string, account: string): R
         db.prepare(`INSERT INTO bank_transactions(id,sepay_id,received_at,account_number,description,amount,status)
           VALUES(?,?,?,?,?,?,'REVIEW') ON CONFLICT(sepay_id) DO NOTHING`)
           .bind(id, String(tx.id), now, account, description, tx.transferAmount),
+        // Trace rows: written only for the transaction this request created, never on a retried ID.
+        db.prepare(`INSERT INTO payment_events(id,invoice_id,transaction_id,type,note,created_at)
+          SELECT ?, (SELECT i.id FROM invoices i WHERE i.invoice_code=?), t.id, 'BANK_RECEIVED', t.description, ?
+          FROM bank_transactions t WHERE t.id=?`).bind(randomUUID(), code, now, id),
         db.prepare(`INSERT INTO payments(id,invoice_id,method,transaction_id,confirmed_at)
           SELECT ?,i.id,'BANK',t.id,? FROM invoices i JOIN bank_transactions t ON t.id=?
           WHERE i.invoice_code=? AND i.status='UNPAID' AND i.total_amount=t.amount`)
           .bind(randomUUID(), now, id, code),
         db.prepare(`UPDATE bank_transactions SET status='MATCHED'
           WHERE id=? AND EXISTS(SELECT 1 FROM payments WHERE transaction_id=?)`).bind(id, id),
+        db.prepare(`INSERT INTO payment_events(id,invoice_id,transaction_id,type,created_at)
+          SELECT ?, p.invoice_id, p.transaction_id, 'BANK_MATCHED', ? FROM payments p WHERE p.transaction_id=?`)
+          .bind(randomUUID(), now, id),
+        db.prepare(`INSERT INTO payment_events(id,invoice_id,transaction_id,type,note,created_at)
+          SELECT ?, (SELECT i.id FROM invoices i WHERE i.invoice_code=?), t.id, 'BANK_REVIEW', ?, ?
+          FROM bank_transactions t WHERE t.id=? AND t.status='REVIEW'`)
+          .bind(randomUUID(), code, 'NO_MATCH', now, id),
         db.prepare(`INSERT INTO notifications(id,user_id,type,message,reference,created_at)
-          SELECT ?,s.user_id,'PAYMENT','Đã thanh toán hóa đơn ' || i.invoice_code,i.id,?
+          SELECT ?,s.user_id,'PAYMENT',i.invoice_code,i.id,?
           FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN students s ON s.id=i.student_id
           WHERE p.transaction_id=?`).bind(randomUUID(), now, id),
       ]);

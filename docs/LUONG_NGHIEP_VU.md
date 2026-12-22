@@ -188,6 +188,9 @@ Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ng
 3. Tự tính từng loại phí bằng chênh lệch chỉ số nhân đơn giá của khoảng ghi. Chia theo ngày ở của từng người trên tổng ngày ở của cả phòng. Làm tròn đến đồng, phân phần dư theo phần lẻ lớn nhất. Nếu không có người ở mà vẫn tiêu thụ, chuyển quản lý kiểm tra.
 4. Đầu tháng phát hành một hóa đơn cho mỗi sinh viên của tháng trước. Gộp các phòng đã ở, tách dòng tiền phòng, điện và nước. Trả phòng giữa tháng thì phát hành sớm cho người rời đi, giữ phần của người còn lại cho cuối kỳ. Không lập trùng.
 5. Sinh viên xem chi tiết và [trả đủ một lần qua SePay](SEPAY.md), hoặc nộp đủ tiền mặt tại văn phòng. Khi nhận tiền mặt, quản lý ghi nhận khoản thu trên hóa đơn; hệ thống lưu người thu và thời điểm. Hóa đơn chỉ có hai trạng thái UNPAID và PAID. Chờ đối soát là trạng thái của giao dịch ngân hàng.
+6. Chuyển khoản đúng mã và đúng số tiền được webhook tự ghi thu. Giao dịch lệch nội dung hoặc số tiền chờ quản lý ghép tay hoặc đóng (chuyển thừa, chuyển nhầm), kèm lý do. Mọi bước từ lập hóa đơn, mở QR, báo đã chuyển đến ghi thu đều lưu vào nhật ký thanh toán.
+
+Hiện tại chốt kỳ theo tháng dương lịch với đơn giá hiệu lực ngày đầu tháng. Chốt giữa kỳ khi đổi giá hoặc khi có người trả phòng chưa được làm; trả phòng cần API riêng.
 
 ### Luồng 6: Xử lý sự cố phòng ở / Yêu cầu bảo trì
 

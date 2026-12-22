@@ -16,6 +16,12 @@ Minh cần trả 580.000đ. Nếu SePay báo cùng giao dịch hai lần, hệ t
 4. **Ghi đồng thời.** Tạo khoản thu, đánh dấu giao dịch `MATCHED`, chuyển hóa đơn sang `PAID` và lưu thông báo trong ứng dụng cùng một lần. Hai khóa duy nhất trên [payments](ERD.md) chặn dùng lại giao dịch hoặc thu lại hóa đơn.
 5. **Xác nhận sau khi lưu.** Chỉ báo thành công sau khi cơ sở dữ liệu xác nhận đã lưu, kể cả ca chờ đối soát. Nếu lỗi giữa chừng, hủy toàn bộ thay đổi và trả lỗi để SePay gửi lại.
 
+## Nhật ký thanh toán
+
+Mỗi bước được ghi vào `payment_events` trong cùng lần ghi với bước đó: lập hóa đơn, sinh viên mở hoặc đóng QR, báo đã chuyển, SePay báo nhận, tự khớp hoặc chờ đối soát, ghép tay, đóng giao dịch, thu tiền mặt. Webhook gửi lại cùng ID không thêm dòng mới. Bảng chỉ cho thêm dòng, nên lịch sử dùng được khi đối chiếu.
+
+Trang sinh viên kiểm tra lại hóa đơn mỗi 5 giây khi đang mở QR hoặc đã báo chuyển, nên hóa đơn chuyển sang đã trả ngay khi webhook khớp. Quản lý xem giao dịch chờ ở tab Đối soát: hệ thống gợi ý mã hóa đơn bằng cách bỏ dấu gạch và khoảng trắng trong nội dung chuyển khoản; ghép tay và đóng giao dịch đều bắt buộc ghi lý do.
+
 ## Ca nghiệm thu
 
 | Tình huống | Kết quả bắt buộc |

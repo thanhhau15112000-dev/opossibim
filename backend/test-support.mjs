@@ -35,7 +35,7 @@ export function createTestDb() {
   return { db, d1 };
 }
 
-export async function startApp(d1) {
+export async function startApp(d1, config = {}) {
   const origin = 'https://staging.opossibim.test';
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256' };
@@ -44,7 +44,7 @@ export async function startApp(d1) {
     assert.equal(String(url), 'https://www.googleapis.com/oauth2/v3/certs');
     return Response.json({ keys: [jwk] });
   };
-  const server = createApp({ db: d1, googleClientId: 'test-client-id', appOrigin: origin }).listen(0, '127.0.0.1');
+  const server = createApp({ db: d1, googleClientId: 'test-client-id', appOrigin: origin, ...config }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -68,5 +68,5 @@ export async function startApp(d1) {
     return cookieOf(res);
   }
 
-  return { call, login, close: () => { globalThis.fetch = realFetch; server.close(); } };
+  return { call, login, baseUrl, fetch: realFetch, close: () => { globalThis.fetch = realFetch; server.close(); } };
 }

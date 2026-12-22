@@ -26,6 +26,9 @@ erDiagram
     invoices ||--o| payments : invoice_id
     bank_transactions |o--o| payments : transaction_id
     users o|--o{ payments : recorded_by_id
+    invoices o|--o{ payment_events : invoice_id
+    bank_transactions o|--o{ payment_events : transaction_id
+    users o|--o{ payment_events : actor_id
     rooms ||--o{ maintenance_requests : room_id
     users ||--o{ maintenance_requests : reporter_id
     users o|--o{ maintenance_requests : assigned_technician_id
@@ -166,6 +169,15 @@ erDiagram
         uuid transaction_id FK, UK "nullable, bắt buộc với BANK"
         uuid recorded_by_id FK "nullable, bắt buộc với CASH"
         datetime confirmed_at
+    }
+    payment_events {
+        uuid id PK
+        uuid invoice_id FK "nullable"
+        uuid transaction_id FK "nullable, cần ít nhất một trong hai"
+        uuid actor_id FK "nullable, trống với bước của SePay"
+        string type "ISSUED | QR_OPENED | QR_CLOSED | TRANSFER_CLAIMED | BANK_RECEIVED | BANK_MATCHED | BANK_REVIEW | MANUAL_MATCHED | REVIEW_CLOSED | CASH_RECORDED"
+        string note "nullable"
+        datetime created_at
     }
     maintenance_requests {
         uuid id PK
