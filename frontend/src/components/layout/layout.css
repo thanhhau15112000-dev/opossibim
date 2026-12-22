@@ -17,11 +17,18 @@
   height: 100vh;
 }
 
+/* On a short window the menu scrolls and the footer stays in reach. */
+.app-sidebar__top {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .app-sidebar__brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 20px 20px 18px;
+  padding: 20px 20px 12px;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -54,7 +61,9 @@
 
 .app-sidebar__nav {
   position: relative;
-  padding: 6px 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -64,6 +73,7 @@
   position: relative;
   width: 100%;
   height: 42px;
+  flex-shrink: 0;
   padding: 0 12px 0 14px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -78,27 +88,38 @@
   transition: var(--transition-smooth);
 }
 
-/* The active marker: an ink pill that slides between items. Sidebar.tsx sets --pill-y and --pill-h. */
-.app-sidebar__pill {
+/* The active marker: an ink copy of the menu, clipped to the active item. Sidebar.tsx sets --pill-y and --pill-h. */
+.app-sidebar__ink {
   position: absolute;
-  top: 0;
-  left: 12px;
-  right: 12px;
-  height: var(--pill-h, 42px);
-  transform: translateY(var(--pill-y, 0));
-  border-radius: 10px;
-  background: var(--color-text-primary);
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-text-primary) 55%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  inset: 0 0 auto;
   pointer-events: none;
+  filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--color-selected-bg) 28%, transparent));
 }
 
-.app-sidebar__pill[data-ready] {
-  transition: transform 460ms cubic-bezier(0.34, 1.32, 0.64, 1), height 300ms ease;
+.app-sidebar__ink[hidden] {
+  display: none;
+}
+
+/* On a dark surface the lighter fill already stands out, so it casts no shadow. */
+[data-theme='dark'] .app-sidebar__ink {
+  filter: none;
+}
+
+.app-sidebar__ink-fill {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: var(--color-selected-bg);
+  clip-path: inset(var(--pill-y, 0) 12px calc(100% - var(--pill-y, 0px) - var(--pill-h, 42px)) 12px round 10px);
+}
+
+.app-sidebar__ink[data-ready] .app-sidebar__ink-fill {
+  transition: clip-path 460ms cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-sidebar__pill[data-ready] {
+  .app-sidebar__ink[data-ready] .app-sidebar__ink-fill {
     transition: none;
   }
 }
@@ -133,17 +154,24 @@
 .app-sidebar__item--active,
 .app-sidebar__item--active:hover {
   background: transparent;
-  color: var(--color-bg-surface);
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
-.app-sidebar__item--active .app-sidebar__item-icon,
-.app-sidebar__item--active:hover .app-sidebar__item-icon {
-  color: var(--color-bg-surface);
+.app-sidebar__item:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
 }
 
-.app-sidebar__item--active .app-sidebar__badge {
-  box-shadow: 0 0 0 2px var(--color-text-primary);
+.app-sidebar__ink .app-sidebar__item,
+.app-sidebar__ink .app-sidebar__item-icon {
+  color: var(--color-selected-text);
+  font-weight: 600;
+  transition: none;
+}
+
+.app-sidebar__ink .app-sidebar__badge {
+  box-shadow: 0 0 0 2px var(--color-selected-bg);
 }
 
 .app-sidebar__badge {

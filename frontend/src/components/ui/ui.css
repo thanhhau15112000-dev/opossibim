@@ -109,8 +109,8 @@
 }
 
 .ui-btn--dark {
-  background: var(--color-text-primary);
-  color: var(--color-text-inverse);
+  background: var(--color-selected-bg);
+  color: var(--color-selected-text);
 }
 
 .ui-btn--dark:hover:not(:disabled) {
@@ -341,12 +341,12 @@
 }
 
 .ui-segmented__item--active {
-  background: var(--color-brand-primary);
-  color: var(--color-text-inverse);
+  background: var(--color-selected-bg);
+  color: var(--color-selected-text);
 }
 
 .ui-segmented__item--active:hover {
-  color: var(--color-text-inverse);
+  color: var(--color-selected-text);
 }
 
 /* DataTable */
@@ -654,4 +654,94 @@
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+/* Tabs marked like the sidebar: an inverted copy clipped to the chosen tab. InkTabs.tsx sets --ink-x and --ink-w. */
+.ink-tabs {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.ink-tabs__ink {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--color-selected-bg);
+  clip-path: inset(4px calc(100% - var(--ink-x, 0px) - var(--ink-w, 0px)) 4px var(--ink-x, 0) round 9px);
+  pointer-events: none;
+}
+
+.ink-tabs__ink[hidden] {
+  display: none;
+}
+
+.ink-tabs__ink[data-ready] {
+  transition: clip-path 460ms cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+
+.ink-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 200ms ease;
+}
+
+.ink-tabs__tab:hover {
+  color: var(--color-text-primary);
+}
+
+.ink-tabs__tab[aria-selected='true'] {
+  color: var(--color-text-primary);
+}
+
+.ink-tabs__tab:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+/* Same weight as the row underneath, so both layers line up. No transition: the clip alone moves. */
+.ink-tabs__ink .ink-tabs__tab {
+  color: var(--color-selected-text);
+  transition: none;
+}
+
+.ink-tabs__tab:active {
+  transform: scale(0.98);
+}
+
+.ink-tabs__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-badge-unread-bg);
+  color: var(--color-text-inverse);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-tabs__ink[data-ready] {
+    transition: none;
+  }
 }

@@ -32,6 +32,10 @@
   --color-text-inverse: #ffffff;
   --color-text-brand: #2563eb;
 
+  /* Solid fill for the current item. Set per theme: inverting the text colour glows on dark. */
+  --color-selected-bg: #0f172a;
+  --color-selected-text: #ffffff;
+
   /* Semantic Status */
   --color-status-success-bg: #dcfce7;
   --color-status-success-text: #15803d;
@@ -107,6 +111,9 @@
   --color-text-subtle: #64748b;
   --color-text-inverse: #ffffff;
   --color-text-brand: #60a5fa;
+
+  --color-selected-bg: #334155;
+  --color-selected-text: #f1f5f9;
 
   --color-status-success-bg: rgba(34, 197, 94, 0.16);
   --color-status-success-text: #4ade80;
