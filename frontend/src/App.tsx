@@ -27,7 +27,7 @@ import type { NavItem } from './components/layout/Sidebar';
 import { ConnectionErrorBanner } from './components/ui';
 import { AuthProvider } from './context/AuthContext';
 import { getDefaultRouteForRole, useAuth } from './context/authHelpers';
-import { initialInvoices, initialMaintenance, initialResidents } from './data/mockData';
+import { initialMaintenance, initialResidents } from './data/mockData';
 import { MaintenanceView } from './features/MaintenanceView';
 import { RoomsView } from './features/RoomsView';
 import { DashboardView } from './features/DashboardView';
@@ -38,11 +38,12 @@ import { SettingsView } from './features/SettingsView';
 import { StudentPortalView } from './features/StudentPortalView';
 import { StudentsView } from './features/StudentsView';
 import { BillingView } from './features/BillingView';
+import { MyInvoicesView } from './features/MyInvoicesView';
 import { useApiData } from './hooks/useApiData';
 import { useTheme } from './hooks/useTheme';
 import { todayVn } from './lib/format';
 import type {
-  DormInvoice,
+  InvoiceDto,
   DormRoom,
   MaintenanceCancelReason,
   MaintenanceTicket,
@@ -93,14 +94,15 @@ function AuthenticatedWorkspace() {
   const isStaging = import.meta.env.MODE === 'staging';
   // Billing and maintenance still run on staging mock data until their API exists.
   const [residents] = useState<Resident[]>(isStaging && isAdmin ? initialResidents : []);
-  const [invoices, setInvoices] = useState<DormInvoice[]>(isStaging && isAdmin ? initialInvoices : []);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>(isStaging && isAdmin ? initialMaintenance : []);
   const roomsApi = useApiData<RoomDto[]>(isAdmin ? '/api/rooms' : null);
   const rooms = useMemo<DormRoom[]>(() => (roomsApi.data ?? []).map(mapBackendRoomToDormRoom), [roomsApi.data]);
   const inbox = useApiData<NotificationDto[]>('/api/notifications');
   const registrationsApi = useApiData<RegistrationDto[]>(isAdmin ? '/api/registrations' : null);
+  const myInvoicesApi = useApiData<InvoiceDto[]>(user?.role === USER_ROLES.STUDENT ? '/api/invoices' : null);
 
   const unreadNoticeCount = (inbox.data ?? []).filter((n) => !n.readAt).length;
+  const unpaidOwnCount = (myInvoicesApi.data ?? []).filter((i) => i.status === 'UNPAID').length;
   const pendingRegCount = (registrationsApi.data ?? []).filter((r) => r.status === 'PENDING').length;
 
   // Sidebar menu
@@ -112,6 +114,12 @@ function AuthenticatedWorkspace() {
           id: '/student/portal',
           label: t('studentPortal.navTitle'),
           icon: <Home size={18} />,
+        },
+        {
+          id: '/student/billing',
+          label: t('nav.myBilling'),
+          icon: <Wallet size={18} />,
+          badgeCount: unpaidOwnCount,
         },
         {
           id: '/student/maintenance',
@@ -152,7 +160,7 @@ function AuthenticatedWorkspace() {
       },
       { id: '/admin/settings', label: t('nav.settings'), icon: <Settings size={18} /> },
     ];
-  }, [user?.role, t, pendingRegCount, unreadNoticeCount]);
+  }, [user?.role, t, pendingRegCount, unreadNoticeCount, unpaidOwnCount]);
 
   const activeNav = location.pathname;
   const pageTitle =
@@ -164,17 +172,6 @@ function AuthenticatedWorkspace() {
   };
 
   const handleSignOut = logout;
-
-  const handleCreateInvoice = (invoice: Omit<DormInvoice, 'id'>) => {
-    setInvoices((prev) => [{ ...invoice, id: String(Date.now()) }, ...prev]);
-  };
-
-  /** Cash at the office settles the whole invoice once, like a matched bank transfer. */
-  const handleRecordCash = (id: string) => {
-    setInvoices((prev) => prev.map((inv) => (inv.id === id && inv.status === 'unpaid'
-      ? { ...inv, status: 'paid', paidVia: 'CASH', paidAt: todayVn() }
-      : inv)));
-  };
 
   const handleCreateTicket = (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
@@ -258,10 +255,11 @@ function AuthenticatedWorkspace() {
         {/* STUDENT */}
         <Route path="/student/portal" element={only(USER_ROLES.STUDENT, <StudentPortalView />)} />
         <Route path="/student/notices" element={only(USER_ROLES.STUDENT, <NoticesView onChanged={inbox.reload} />)} />
+        <Route path="/admin/billing" element={admin(<BillingView />)} />
+        <Route path="/student/billing" element={only(USER_ROLES.STUDENT, <MyInvoicesView onChanged={myInvoicesApi.reload} />)} />
 
-        {/* Staging preview on mock data until billing and maintenance have an API */}
+        {/* Staging preview on mock data until maintenance and settings have an API */}
         {isStaging && <>
-          <Route path="/admin/billing" element={admin(<BillingView invoices={invoices} residents={residents} onCreateInvoice={handleCreateInvoice} onRecordCash={handleRecordCash} />)} />
           <Route path="/admin/maintenance" element={admin(
             <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
           )} />

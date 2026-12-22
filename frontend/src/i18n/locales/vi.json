@@ -18,7 +18,8 @@
     "options": "Tùy chọn",
     "millionUnit": "triệu đ",
     "errRequired": "Vui lòng không để trống trường này.",
-    "errNonNegative": "Giá trị phải lớn hơn hoặc bằng 0."
+    "errNonNegative": "Giá trị phải lớn hơn hoặc bằng 0.",
+    "retry": "Thử lại"
   },
   "nav": {
     "ariaLabel": "Điều hướng Ký túc xá",
@@ -29,7 +30,8 @@
     "billing": "Khoản thu & Điện nước",
     "maintenance": "Sự cố & Bảo trì",
     "notices": "Thông báo",
-    "settings": "Hồ sơ & Cài đặt"
+    "settings": "Hồ sơ & Cài đặt",
+    "myBilling": "Hóa đơn & Thanh toán"
   },
   "header": {
     "openMenu": "Mở menu",
@@ -88,34 +90,75 @@
     "periodLabel": "Kỳ thu",
     "periodValue": "Tháng {{value}}",
     "searchPlaceholder": "Tìm sinh viên, phòng, mã hóa đơn",
-    "createInvoice": "Lập hóa đơn",
     "colStudent": "Sinh viên",
     "colInvoice": "Mã hóa đơn",
     "colAmount": "Số tiền",
     "colStatus": "Trạng thái",
     "roomValue": "Phòng {{code}}",
-    "dueOn": "Hạn {{date}}",
-    "overdueDays": "Quá hạn {{count}} ngày",
-    "paidOn": "{{method}} · {{date}}",
     "collectCash": "Thu tiền mặt",
-    "roomFee": "Tiền phòng",
-    "electricLine": "Điện {{old}} → {{new}} · {{usage}} kWh",
-    "waterLine": "Nước {{old}} → {{new}} · {{usage}} m³",
-    "total": "Tổng cộng",
     "confirmCash": "Đã nhận {{amount}} tiền mặt",
     "toastCash": "Đã ghi nhận thu tiền mặt hóa đơn {{code}}.",
-    "modalCreateTitle": "Lập hóa đơn",
-    "fieldResident": "Sinh viên",
-    "pickResident": "Chọn sinh viên đang ở",
-    "fieldRoomFee": "Tiền phòng (đ)",
-    "fieldElecOld": "Chỉ số điện cũ",
-    "fieldElecNew": "Chỉ số điện mới",
-    "fieldWaterOld": "Chỉ số nước cũ",
-    "fieldWaterNew": "Chỉ số nước mới",
-    "lastReading": "Lần trước: {{value}}",
-    "errorIndex": "Chỉ số mới phải lớn hơn hoặc bằng chỉ số cũ.",
-    "errorDuplicate": "Sinh viên này đã có hóa đơn tháng {{value}}.",
-    "toastCreated": "Đã lập hóa đơn {{code}} ({{amount}})."
+    "tabsLabel": "Mục khoản thu",
+    "tabInvoices": "Hóa đơn",
+    "tabClose": "Chốt kỳ",
+    "tabReconcile": "Đối soát",
+    "claimed": "Báo đã chuyển {{time}}",
+    "emptyMonth": "Chưa có hóa đơn tháng {{value}}",
+    "emptyMonthHint": "Chốt kỳ để lập hóa đơn cho tháng này.",
+    "noMatch": "Không có hóa đơn phù hợp.",
+    "close": {
+      "colRoom": "Phòng",
+      "colElectric": "Điện (kWh)",
+      "colWater": "Nước (m³)",
+      "residents": "{{count}} người ở",
+      "empty": "Không có người ở",
+      "firstReading": "Số đầu",
+      "electricOld": "Số điện đầu phòng {{room}}",
+      "electricNew": "Số điện mới phòng {{room}}",
+      "waterOld": "Số nước đầu phòng {{room}}",
+      "waterNew": "Số nước mới phòng {{room}}",
+      "error_missing": "Nhập đủ chỉ số",
+      "error_lower": "Số mới thấp hơn số cũ",
+      "progress": "{{ready}}/{{total}} phòng đủ chỉ số",
+      "estimate": "Điện nước dự tính {{amount}}",
+      "submit": "Chốt tháng {{value}}",
+      "toastDone": "Đã lập {{count}} hóa đơn tháng {{value}}.",
+      "closedTitle": "Tháng {{value}} đã chốt",
+      "unbilled": "Phòng có tiêu thụ nhưng không có người ở: {{rooms}}. Cần kiểm tra lại.",
+      "seeInvoices": "Xem hóa đơn",
+      "noRooms": "Tháng {{value}} không có phòng nào cần chốt"
+    },
+    "rate": {
+      "current": "Điện {{electric}}/kWh · Nước {{water}}/m³",
+      "change": "Đổi đơn giá",
+      "missing": "Chưa có đơn giá cho tháng này.",
+      "from": "Áp dụng từ tháng",
+      "electric": "Giá điện (đ/kWh)",
+      "water": "Giá nước (đ/m³)",
+      "toastSaved": "Đã lưu đơn giá."
+    },
+    "rec": {
+      "filterReview": "Cần xử lý",
+      "filterMatched": "Đã ghép",
+      "filterClosed": "Đã đóng",
+      "empty_REVIEW": "Không có giao dịch cần xử lý",
+      "empty_MATCHED": "Chưa có giao dịch đã ghép",
+      "empty_CLOSED": "Chưa có giao dịch đã đóng",
+      "suggest": "Có thể là hóa đơn {{code}}",
+      "suggestMismatch": "Nội dung khớp {{code}} nhưng hóa đơn là {{amount}}",
+      "auto": "Tự động khớp",
+      "trace": "Lịch sử",
+      "match": "Ghép hóa đơn",
+      "close": "Đóng",
+      "invoiceCode": "Mã hóa đơn",
+      "noteMatch": "Lý do ghép tay",
+      "noteClose": "Lý do đóng (hoàn tiền, chuyển nhầm...)",
+      "noteRequired": "Nhập lý do, ít nhất 3 ký tự.",
+      "confirmMatch": "Ghép",
+      "confirmClose": "Đóng giao dịch",
+      "toastMatched": "Đã ghép giao dịch vào {{code}}.",
+      "toastClosed": "Đã đóng giao dịch."
+    }
   },
   "maintenance": {
     "createTicket": "Báo hỏng",
@@ -184,10 +227,6 @@
     "saveConfigBtn": "Lưu cấu hình",
     "toastConfigSaved": "Đã lưu đơn giá và hạn đóng tiền.",
     "dueDayValue": "Ngày {{day}} tháng sau"
-  },
-  "invoiceStatus": {
-    "paid": "Đã trả",
-    "unpaid": "Chưa trả"
   },
   "roomStatus": {
     "available": "CÒN TRỐNG",
@@ -262,7 +301,9 @@
       "REGISTRATION_APPROVED": "Đơn đăng ký kỳ {{detail}} đã được duyệt. Ban quản lý sẽ xếp giường.",
       "REGISTRATION_REJECTED": "Đơn đăng ký bị từ chối. Lý do: {{detail}}",
       "CHECKED_IN": "Đã xếp chỗ ở: {{detail}}.",
-      "TRANSFERRED": "Đã chuyển sang chỗ mới: {{detail}}."
+      "TRANSFERRED": "Đã chuyển sang chỗ mới: {{detail}}.",
+      "INVOICE_ISSUED": "Có hóa đơn mới: {{detail}}.",
+      "PAYMENT": "Đã nhận thanh toán hóa đơn {{detail}}."
     },
     "notices": {
       "unread": "{{count}} thông báo chưa đọc",
@@ -478,10 +519,73 @@
     "ROOM_EXISTS": "Mã phòng đã có trong tòa này.",
     "BEDS_IN_USE": "Không giảm được số giường: giường bị bỏ đang có hoặc đã từng có người ở.",
     "ROOM_HAS_HISTORY": "Phòng đã có lượt ở, chỉ số điện nước hoặc sự cố nên không xóa được. Hãy chuyển phòng sang bảo trì.",
-    "ROOM_NOT_FOUND": "Không tìm thấy phòng."
+    "ROOM_NOT_FOUND": "Không tìm thấy phòng.",
+    "PERIOD_NOT_ENDED": "Tháng này chưa kết thúc nên chưa chốt được.",
+    "PERIOD_CLOSED": "Tháng này đã chốt và lập hóa đơn.",
+    "RATE_MISSING": "Chưa có đơn giá điện nước áp dụng cho tháng này.",
+    "RATE_EXISTS": "Đã có đơn giá bắt đầu từ tháng này.",
+    "READINGS_MISSING": "Còn phòng chưa nhập đủ chỉ số.",
+    "READING_LOWER": "Chỉ số mới thấp hơn chỉ số cũ.",
+    "ALREADY_PAID": "Hóa đơn đã được thanh toán.",
+    "TRANSACTION_CLOSED": "Giao dịch này đã được xử lý.",
+    "AMOUNT_MISMATCH": "Số tiền giao dịch không khớp tổng hóa đơn."
   },
   "paymentMethod": {
     "BANK": "Chuyển khoản",
     "CASH": "Tiền mặt"
+  },
+  "invoice": {
+    "kind": {
+      "ROOM": "Tiền phòng",
+      "ELECTRICITY": "Tiền điện",
+      "WATER": "Tiền nước",
+      "DAMAGE": "Bồi thường"
+    },
+    "status": {
+      "UNPAID": "Chưa trả",
+      "PAID": "Đã trả"
+    },
+    "roomLine": "Phòng {{room}} · {{days}}/{{total}} ngày",
+    "utilityLine": "Phòng {{room}} · {{old}} → {{new}} {{unit}} · chia {{days}}/{{total}} ngày-người",
+    "total": "Tổng cộng",
+    "paidOn": "{{method}} · {{date}}",
+    "dueOn": "Hạn {{date}}",
+    "overdueDays": "Quá hạn {{count}} ngày",
+    "traceTitle": "Lịch sử thanh toán"
+  },
+  "paymentEvent": {
+    "ISSUED": "Lập hóa đơn",
+    "QR_OPENED": "Sinh viên mở mã QR",
+    "QR_CLOSED": "Sinh viên đóng mã QR",
+    "TRANSFER_CLAIMED": "Sinh viên báo đã chuyển khoản",
+    "BANK_RECEIVED": "Ngân hàng báo nhận {{amount}}",
+    "BANK_MATCHED": "Tự động khớp, đã thanh toán",
+    "BANK_REVIEW": "Giao dịch không khớp, chờ đối soát",
+    "MANUAL_MATCHED": "Ghép tay vào hóa đơn {{code}}",
+    "REVIEW_CLOSED": "Đóng giao dịch",
+    "CASH_RECORDED": "Thu tiền mặt tại văn phòng"
+  },
+  "myBilling": {
+    "tabsLabel": "Hóa đơn của tôi",
+    "tabDue": "Cần thanh toán",
+    "tabPaid": "Đã thanh toán",
+    "noDue": "Không có hóa đơn cần thanh toán",
+    "noPaid": "Chưa có hóa đơn đã thanh toán",
+    "monthTitle": "Tháng {{value}}",
+    "pay": "Thanh toán",
+    "hideQr": "Ẩn mã QR",
+    "claim": "Tôi đã chuyển khoản",
+    "checking": "Đang kiểm tra giao dịch. Vui lòng không chuyển lại.",
+    "checkingSince": "Báo lúc {{time}}",
+    "noBank": "Chưa có tài khoản nhận tiền. Thanh toán tiền mặt tại văn phòng Ban quản lý.",
+    "qrAlt": "Mã QR chuyển khoản, nội dung {{content}}",
+    "bank": "Ngân hàng",
+    "account": "Số tài khoản",
+    "amount": "Số tiền",
+    "content": "Nội dung",
+    "exactNote": "Chuyển đúng số tiền và nội dung để hệ thống tự xác nhận.",
+    "copy": "Sao chép {{label}}",
+    "copyFailed": "Không sao chép được.",
+    "toastPaid": "Hóa đơn {{code}} đã thanh toán."
   }
 }

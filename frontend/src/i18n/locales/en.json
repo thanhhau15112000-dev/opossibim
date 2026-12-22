@@ -18,7 +18,8 @@
     "options": "Options",
     "millionUnit": "M VND",
     "errRequired": "This field is required.",
-    "errNonNegative": "Value must be greater than or equal to 0."
+    "errNonNegative": "Value must be greater than or equal to 0.",
+    "retry": "Retry"
   },
   "nav": {
     "ariaLabel": "Dormitory navigation",
@@ -29,7 +30,8 @@
     "billing": "Billing & Utilities",
     "maintenance": "Maintenance",
     "notices": "Notices",
-    "settings": "Profile & Settings"
+    "settings": "Profile & Settings",
+    "myBilling": "Invoices & Payment"
   },
   "header": {
     "openMenu": "Open menu",
@@ -92,34 +94,75 @@
     "periodLabel": "Billing month",
     "periodValue": "Month {{value}}",
     "searchPlaceholder": "Search student, room, invoice code",
-    "createInvoice": "New invoice",
     "colStudent": "Student",
     "colInvoice": "Invoice code",
     "colAmount": "Amount",
     "colStatus": "Status",
     "roomValue": "Room {{code}}",
-    "dueOn": "Due {{date}}",
-    "overdueDays": "{{count}} days overdue",
-    "paidOn": "{{method}} · {{date}}",
     "collectCash": "Collect cash",
-    "roomFee": "Room fee",
-    "electricLine": "Electricity {{old}} → {{new}} · {{usage}} kWh",
-    "waterLine": "Water {{old}} → {{new}} · {{usage}} m³",
-    "total": "Total",
     "confirmCash": "Received {{amount}} in cash",
     "toastCash": "Recorded cash payment for invoice {{code}}.",
-    "modalCreateTitle": "New invoice",
-    "fieldResident": "Student",
-    "pickResident": "Choose a current resident",
-    "fieldRoomFee": "Room fee (VND)",
-    "fieldElecOld": "Previous electricity reading",
-    "fieldElecNew": "New electricity reading",
-    "fieldWaterOld": "Previous water reading",
-    "fieldWaterNew": "New water reading",
-    "lastReading": "Last time: {{value}}",
-    "errorIndex": "The new reading must not be lower than the previous one.",
-    "errorDuplicate": "This student already has an invoice for {{value}}.",
-    "toastCreated": "Created invoice {{code}} ({{amount}})."
+    "tabsLabel": "Fee sections",
+    "tabInvoices": "Invoices",
+    "tabClose": "Close month",
+    "tabReconcile": "Reconcile",
+    "claimed": "Reported transferred {{time}}",
+    "emptyMonth": "No invoices for {{value}}",
+    "emptyMonthHint": "Close the month to issue its invoices.",
+    "noMatch": "No matching invoices.",
+    "close": {
+      "colRoom": "Room",
+      "colElectric": "Electricity (kWh)",
+      "colWater": "Water (m³)",
+      "residents": "{{count}} residents",
+      "empty": "No residents",
+      "firstReading": "Start",
+      "electricOld": "Starting electricity reading, room {{room}}",
+      "electricNew": "New electricity reading, room {{room}}",
+      "waterOld": "Starting water reading, room {{room}}",
+      "waterNew": "New water reading, room {{room}}",
+      "error_missing": "Enter every reading",
+      "error_lower": "New reading is lower than the old one",
+      "progress": "{{ready}}/{{total}} rooms complete",
+      "estimate": "Utilities about {{amount}}",
+      "submit": "Close {{value}}",
+      "toastDone": "Issued {{count}} invoices for {{value}}.",
+      "closedTitle": "{{value}} is closed",
+      "unbilled": "Rooms with usage but no residents: {{rooms}}. Please check.",
+      "seeInvoices": "View invoices",
+      "noRooms": "No rooms to close for {{value}}"
+    },
+    "rate": {
+      "current": "Electricity {{electric}}/kWh · Water {{water}}/m³",
+      "change": "Change rate",
+      "missing": "No rate for this month yet.",
+      "from": "Effective from",
+      "electric": "Electricity (đ/kWh)",
+      "water": "Water (đ/m³)",
+      "toastSaved": "Rate saved."
+    },
+    "rec": {
+      "filterReview": "To review",
+      "filterMatched": "Matched",
+      "filterClosed": "Closed",
+      "empty_REVIEW": "No transfers to review",
+      "empty_MATCHED": "No matched transfers yet",
+      "empty_CLOSED": "No closed transfers yet",
+      "suggest": "Probably invoice {{code}}",
+      "suggestMismatch": "Mentions {{code}}, but that invoice is {{amount}}",
+      "auto": "Matched automatically",
+      "trace": "History",
+      "match": "Match invoice",
+      "close": "Close",
+      "invoiceCode": "Invoice code",
+      "noteMatch": "Reason for manual match",
+      "noteClose": "Reason for closing (refund, wrong transfer...)",
+      "noteRequired": "Enter a reason of at least 3 characters.",
+      "confirmMatch": "Match",
+      "confirmClose": "Close transfer",
+      "toastMatched": "Transfer matched to {{code}}.",
+      "toastClosed": "Transfer closed."
+    }
   },
   "maintenance": {
     "createTicket": "Report a problem",
@@ -189,10 +232,6 @@
     "saveConfigBtn": "Save Configuration",
     "toastConfigSaved": "Rates and due date saved.",
     "dueDayValue": "Day {{day}} of the next month"
-  },
-  "invoiceStatus": {
-    "paid": "Paid",
-    "unpaid": "Unpaid"
   },
   "roomStatus": {
     "available": "AVAILABLE",
@@ -267,7 +306,9 @@
       "REGISTRATION_APPROVED": "Your application for {{detail}} was approved. Staff will assign you a bed.",
       "REGISTRATION_REJECTED": "Your application was rejected. Reason: {{detail}}",
       "CHECKED_IN": "You have been assigned: {{detail}}.",
-      "TRANSFERRED": "You moved to a new bed: {{detail}}."
+      "TRANSFERRED": "You moved to a new bed: {{detail}}.",
+      "INVOICE_ISSUED": "New invoice: {{detail}}.",
+      "PAYMENT": "Payment received for invoice {{detail}}."
     },
     "notices": {
       "unread": "{{count}} unread",
@@ -483,10 +524,73 @@
     "ROOM_EXISTS": "This room code already exists in the building.",
     "BEDS_IN_USE": "Cannot reduce beds: a removed bed is or was occupied.",
     "ROOM_HAS_HISTORY": "This room has stays, utility readings or maintenance requests, so it cannot be deleted. Put it under maintenance instead.",
-    "ROOM_NOT_FOUND": "Room not found."
+    "ROOM_NOT_FOUND": "Room not found.",
+    "PERIOD_NOT_ENDED": "This month has not ended yet.",
+    "PERIOD_CLOSED": "This month is already closed and invoiced.",
+    "RATE_MISSING": "No utility rate applies to this month.",
+    "RATE_EXISTS": "A rate starting this month already exists.",
+    "READINGS_MISSING": "Some rooms are missing readings.",
+    "READING_LOWER": "A new reading is lower than the previous one.",
+    "ALREADY_PAID": "This invoice is already paid.",
+    "TRANSACTION_CLOSED": "This transaction has already been handled.",
+    "AMOUNT_MISMATCH": "The transfer amount does not match the invoice total."
   },
   "paymentMethod": {
     "BANK": "Bank transfer",
     "CASH": "Cash"
+  },
+  "invoice": {
+    "kind": {
+      "ROOM": "Room fee",
+      "ELECTRICITY": "Electricity",
+      "WATER": "Water",
+      "DAMAGE": "Damage"
+    },
+    "status": {
+      "UNPAID": "Unpaid",
+      "PAID": "Paid"
+    },
+    "roomLine": "Room {{room}} · {{days}}/{{total}} days",
+    "utilityLine": "Room {{room}} · {{old}} → {{new}} {{unit}} · share {{days}}/{{total}} resident-days",
+    "total": "Total",
+    "paidOn": "{{method}} · {{date}}",
+    "dueOn": "Due {{date}}",
+    "overdueDays": "{{count}} days overdue",
+    "traceTitle": "Payment history"
+  },
+  "paymentEvent": {
+    "ISSUED": "Invoice issued",
+    "QR_OPENED": "Student opened the QR code",
+    "QR_CLOSED": "Student closed the QR code",
+    "TRANSFER_CLAIMED": "Student reported a transfer",
+    "BANK_RECEIVED": "Bank reported {{amount}} received",
+    "BANK_MATCHED": "Matched automatically, paid",
+    "BANK_REVIEW": "Transfer did not match, held for review",
+    "MANUAL_MATCHED": "Matched by hand to {{code}}",
+    "REVIEW_CLOSED": "Transfer closed",
+    "CASH_RECORDED": "Cash taken at the office"
+  },
+  "myBilling": {
+    "tabsLabel": "My invoices",
+    "tabDue": "To pay",
+    "tabPaid": "Paid",
+    "noDue": "Nothing to pay",
+    "noPaid": "No paid invoices yet",
+    "monthTitle": "{{value}}",
+    "pay": "Pay",
+    "hideQr": "Hide QR code",
+    "claim": "I have transferred",
+    "checking": "Checking the transfer. Please do not transfer again.",
+    "checkingSince": "Reported at {{time}}",
+    "noBank": "No receiving account yet. Pay in cash at the management office.",
+    "qrAlt": "Transfer QR code, content {{content}}",
+    "bank": "Bank",
+    "account": "Account number",
+    "amount": "Amount",
+    "content": "Content",
+    "exactNote": "Transfer the exact amount and content so it is confirmed automatically.",
+    "copy": "Copy {{label}}",
+    "copyFailed": "Could not copy.",
+    "toastPaid": "Invoice {{code}} is paid."
   }
 }

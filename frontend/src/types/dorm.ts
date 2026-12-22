@@ -33,29 +33,6 @@ export interface DormRoom {
   occupants: string[];
 }
 
-export interface DormInvoice {
-  ownerUserId?: string;
-  id: string;
-  invoiceCode: string;
-  /** Billing month, YYYY-MM. */
-  period: string;
-  residentId: string;
-  studentName: string;
-  roomCode: string;
-  roomFee: number;
-  electricOld: number;
-  electricNew: number;
-  waterOld: number;
-  waterNew: number;
-  totalAmount: number;
-  /** YYYY-MM-DD */
-  dueDate: string;
-  status: InvoiceStatus;
-  paidVia?: PaymentMethod;
-  /** YYYY-MM-DD */
-  paidAt?: string;
-}
-
 export interface MaintenanceTicket {
   ownerUserId?: string;
   id: string;
@@ -234,4 +211,92 @@ export interface RoomTypeOption {
 export interface RegistrationOptions {
   semesters: { code: string; start: string; end: string }[];
   buildings: { id: string; code: string; name: string; roomTypes: RoomTypeOption[] }[];
+}
+
+/** From /api/invoices. Months are YYYY-MM; times are ISO strings. */
+export interface InvoiceDto {
+  id: string;
+  invoiceCode: string;
+  month: string;
+  dueDate: string;
+  totalAmount: number;
+  status: 'UNPAID' | 'PAID';
+  studentName: string;
+  studentCode: string;
+  roomCodes: string | null;
+  paidVia: PaymentMethod | null;
+  paidAt: string | null;
+  /** Last time the student said they had transferred; the invoice stays unpaid until the bank confirms. */
+  claimedAt: string | null;
+}
+
+export interface InvoiceItemDto {
+  kind: 'ROOM' | 'ELECTRICITY' | 'WATER' | 'DAMAGE';
+  periodStart: string;
+  periodEnd: string;
+  residentDays: number | null;
+  totalResidentDays: number | null;
+  amount: number;
+  note: string | null;
+  roomCode: string;
+  readingOld: number | null;
+  readingNew: number | null;
+}
+
+export type PaymentEventType =
+  | 'ISSUED' | 'QR_OPENED' | 'QR_CLOSED' | 'TRANSFER_CLAIMED' | 'BANK_RECEIVED' | 'BANK_MATCHED'
+  | 'BANK_REVIEW' | 'MANUAL_MATCHED' | 'REVIEW_CLOSED' | 'CASH_RECORDED';
+
+export interface PaymentEventDto {
+  id: string;
+  type: PaymentEventType;
+  note: string | null;
+  createdAt: string;
+  actorName: string | null;
+  invoiceCode?: string | null;
+  transactionAmount?: number | null;
+}
+
+export interface InvoiceDetailDto extends InvoiceDto {
+  items: InvoiceItemDto[];
+  events: PaymentEventDto[];
+  /** Only for the owner of an unpaid invoice. */
+  payTo: { bank: string; account: string; amount: number; content: string } | null;
+}
+
+export interface UtilityRateDto { id: string; effectiveFrom: string; electricPrice: number; waterPrice: number }
+
+export interface PeriodRoomDto {
+  roomId: string;
+  roomCode: string;
+  buildingCode: string;
+  residents: number;
+  /** Null on a room's first reading: the starting value is entered by hand. */
+  electricOld: number | null;
+  waterOld: number | null;
+}
+
+export interface PeriodDto {
+  month: string;
+  ended: boolean;
+  closed: boolean;
+  rate: UtilityRateDto | null;
+  rooms: PeriodRoomDto[];
+}
+
+export interface ClosePeriodResultDto { month: string; invoices: number; rooms: number; unbilled: { roomCode: string; amount: number }[] }
+
+export interface BankTransactionDto {
+  id: string;
+  sepayId: string;
+  receivedAt: string;
+  description: string;
+  amount: number;
+  status: 'REVIEW' | 'MATCHED' | 'CLOSED';
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  invoiceCode: string | null;
+  suggestedCode: string | null;
+  suggestedAmount: number | null;
 }

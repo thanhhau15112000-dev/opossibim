@@ -2505,53 +2505,578 @@
   align-items: flex-end;
 }
 
-.bill-lines {
+/* Invoice lines: what each amount is, the room and the days it was shared over. */
+.inv-lines {
   margin: 0;
   display: flex;
   flex-direction: column;
 }
 
-.bill-lines > div {
+.inv-lines__row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 16px;
-  padding: 10px 0;
+  padding: 11px 0;
   border-top: 1px solid var(--color-border-subtle);
-  font-size: 13.5px;
 }
 
-.bill-lines > div:first-child {
+.inv-lines__row:first-child {
   border-top: none;
 }
 
-.bill-lines dt {
-  color: var(--color-text-secondary);
+.inv-lines dt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.bill-lines dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.inv-lines__kind {
+  font-size: 14px;
+  font-weight: 500;
   color: var(--color-text-primary);
 }
 
-.bill-lines__total,
-.bill-lines > .bill-lines__total {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+.inv-lines__sub {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.inv-lines dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.inv-lines__row--total {
   border-top: 1px solid var(--color-border-default);
-  padding-top: 12px;
-  font-size: 15px;
+  padding-top: 13px;
+}
+
+.inv-lines__row--total dt,
+.inv-lines__row--total dd {
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
-.bill-lines > .bill-lines__total dt {
+.inv-late {
+  color: var(--color-status-danger-text);
+  font-weight: 500;
+}
+
+.pay-section-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+/* Payment trace: a thin rail with one dot per step, success and review steps tinted. */
+.pay-trace {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pay-trace__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.pay-trace__item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 26px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--color-border-default);
+}
+
+.pay-trace__dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.pay-trace__item--success .pay-trace__dot {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.pay-trace__item--warning .pay-trace__dot {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+.pay-trace__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 3px;
+}
+
+.pay-trace__title {
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--color-text-primary);
 }
 
-.bill-preview {
-  margin-top: 4px;
+.pay-trace__meta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.pay-trace__note {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+
+/* Close period: a sheet of rooms, carried readings on the left of each arrow, new ones typed on the right. */
+.close {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.close-table-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.close-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.close-table th,
+.close-table td {
+  padding: 10px 16px;
+  text-align: left;
+  border-top: 1px solid var(--color-border-subtle);
+  vertical-align: middle;
+}
+
+.close-table thead th {
+  border-top: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.close-table tbody th {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 400;
+  min-width: 120px;
+}
+
+.close-table tr.has-error {
+  background: color-mix(in srgb, var(--color-status-danger-text) 5%, transparent);
+}
+
+.close-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.close-old {
+  min-width: 64px;
+  color: var(--color-text-secondary);
+}
+
+.close-arrow {
+  color: var(--color-text-muted);
+}
+
+.close-input {
+  width: 96px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.close-input--first {
+  width: 84px;
+  border-style: dashed;
+}
+
+.close-input:focus {
+  outline: none;
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+}
+
+.close-used {
+  min-width: 44px;
+  font-size: 12.5px;
+  color: var(--color-status-success-text);
+}
+
+.close-error {
+  font-size: 12px;
+  color: var(--color-status-danger-text);
+}
+
+.close-bar {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 28px -18px color-mix(in srgb, var(--color-text-primary) 45%, transparent);
+}
+
+.close-done {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rate-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.rate-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.rate-form__note {
+  flex-basis: 100%;
+  text-align: right;
+}
+
+.rate-form .ui-field {
+  width: 150px;
+}
+
+.rate-form__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Reconciliation: one card per held transfer, acted on in place. */
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rec-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border-default);
+  border-left: 3px solid var(--color-status-warning-text);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.rec-card--matched {
+  border-left-color: var(--color-status-success-text);
+}
+
+.rec-card--closed {
+  border-left-color: var(--color-border-default);
+}
+
+.rec-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rec-card__meta {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.rec-card__desc {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.rec-card__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.rec-card__amount {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.rec-card__panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.rec-card__error {
+  font-size: 12.5px;
+  color: var(--color-status-danger-text);
+}
+
+/* Student payment page */
+.mypay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.mypay-card {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mypay-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.mypay-card__month {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.mypay-card__total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.mypay-card__amount {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.mypay-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mypay-qr {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+}
+
+.mypay-qr__img {
+  width: 220px;
+  height: 220px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.mypay-qr__fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mypay-field dt {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.mypay-field dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--color-text-primary);
+}
+
+.mypay-field dd.is-strong {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.mypay-copy {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 7px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  transition: color 160ms ease, transform 120ms ease;
+}
+
+.mypay-copy:hover {
+  color: var(--color-text-primary);
+}
+
+.mypay-copy:active {
+  transform: scale(0.94);
+}
+
+.mypay-qr__note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+
+.mypay-wait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--color-status-warning-bg);
+}
+
+.mypay-wait__pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-status-warning-text);
+  animation: mypay-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes mypay-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+.mypay-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.mypay-row + .mypay-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.mypay-row__head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+}
+
+.mypay-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mypay-wait__pulse {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .mypay-card {
+    padding: 16px;
+  }
+
+  .mypay-qr {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .mypay-qr__fields {
+    width: 100%;
+  }
+
+  .rec-card {
+    grid-template-columns: 1fr;
+  }
+
+  .rec-card__side {
+    align-items: flex-start;
+  }
+
+  .rate-line,
+  .rate-form {
+    margin-left: 0;
+  }
+
+  .close-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 @media (max-width: 720px) {
