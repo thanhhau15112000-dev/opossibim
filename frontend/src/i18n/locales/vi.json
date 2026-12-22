@@ -586,13 +586,6 @@
     "checkingSince": "Báo lúc {{time}}",
     "noBank": "Chưa có tài khoản nhận tiền. Thanh toán tiền mặt tại văn phòng Ban quản lý.",
     "qrAlt": "Mã QR chuyển khoản, nội dung {{content}}",
-    "bank": "Ngân hàng",
-    "account": "Số tài khoản",
-    "amount": "Số tiền",
-    "content": "Nội dung",
-    "exactNote": "Chuyển đúng số tiền và nội dung để hệ thống tự xác nhận.",
-    "copy": "Sao chép {{label}}",
-    "copyFailed": "Không sao chép được.",
     "toastPaid": "Hóa đơn {{code}} đã thanh toán."
   }
 }

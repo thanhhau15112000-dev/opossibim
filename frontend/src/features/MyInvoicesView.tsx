@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Badge, Button, Card, EmptyState, InkTabs, LoadingSkeleton } from '../components/ui';
@@ -157,38 +156,6 @@ function PayPanel({ payTo }: { payTo: NonNullable<InvoiceDetailDto['payTo']> }) 
   return (
     <div className="mypay-qr">
       <img className="mypay-qr__img" src={qr} alt={t('myBilling.qrAlt', { content: payTo.content })} width={220} height={220} />
-      <dl className="mypay-qr__fields">
-        <CopyField label={t('myBilling.bank')} value={payTo.bank} />
-        <CopyField label={t('myBilling.account')} value={payTo.account} />
-        <CopyField label={t('myBilling.amount')} value={String(payTo.amount)} shown={formatMoney(payTo.amount)} />
-        <CopyField label={t('myBilling.content')} value={payTo.content} strong />
-        <p className="mypay-qr__note">{t('myBilling.exactNote')}</p>
-      </dl>
-    </div>
-  );
-}
-
-function CopyField({ label, value, shown, strong }: { label: string; value: string; shown?: string; strong?: boolean }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error(t('myBilling.copyFailed'));
-    }
-  };
-  return (
-    <div className="mypay-field">
-      <dt>{label}</dt>
-      <dd className={strong ? 'is-strong' : undefined}>
-        <span className="tabular-nums">{shown ?? value}</span>
-        <button type="button" className="mypay-copy" onClick={copy} aria-label={t('myBilling.copy', { label })}>
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-        </button>
-      </dd>
     </div>
   );
 }

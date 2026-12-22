@@ -591,13 +591,6 @@
     "checkingSince": "Reported at {{time}}",
     "noBank": "No receiving account yet. Pay in cash at the management office.",
     "qrAlt": "Transfer QR code, content {{content}}",
-    "bank": "Bank",
-    "account": "Account number",
-    "amount": "Amount",
-    "content": "Content",
-    "exactNote": "Transfer the exact amount and content so it is confirmed automatically.",
-    "copy": "Copy {{label}}",
-    "copyFailed": "Could not copy.",
     "toastPaid": "Invoice {{code}} is paid."
   }
 }
