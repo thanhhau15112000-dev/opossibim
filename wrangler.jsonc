@@ -49,6 +49,7 @@
       },
       "vars": {
         "SEPAY_ACCOUNT": "0000000001",
+        "SEPAY_BANK": "MBBank",
         "APP_ORIGIN": "https://opossibim-staging.thanhhau15112000.workers.dev"
       }
     }

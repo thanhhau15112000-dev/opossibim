@@ -11,6 +11,9 @@ sql.exec(`
   INSERT INTO users(id,email,full_name,role) VALUES('u','test@example.org','Test','STUDENT');
   INSERT INTO students(id,user_id,student_code,gender) VALUES('s','u','SV001','MALE');
   INSERT INTO invoices VALUES('i','s','KTX000123','2026-12','2026-12-31',580000,'UNPAID');
+  INSERT INTO invoices VALUES('a','s','KTX202609001','2026-09','2026-10-15',580000,'UNPAID');
+  INSERT INTO invoices VALUES('b','s','KTX202609002','2026-08','2026-09-15',580000,'UNPAID');
+  INSERT INTO invoices VALUES('c','s','KTX202609100','2026-07','2026-08-15',580000,'UNPAID');
 `);
 const db = {
   prepare: query => ({bind: (...args) => () => sql.prepare(query).run(...args)}),
@@ -59,4 +62,25 @@ try {
   assert.equal(scalar("SELECT count(*) FROM bank_transactions WHERE status='MATCHED'"),1);
   assert.equal(scalar("SELECT count(*) FROM bank_transactions WHERE status='REVIEW'"),4);
   console.log('SePay signature, retry, rollback and reconciliation passed');
+
+  // The bank adds its own text around the invoice code; the code is read from the content.
+  const statusOf = id => scalar(`SELECT status FROM invoices WHERE id='${id}'`);
+  const held = id => scalar(`SELECT status FROM bank_transactions WHERE sepay_id='${id}'`);
+  // A longer number that starts with a real code (the 1000th invoice of a month) must not pay the 100th.
+  await send({id:20,content:'KTX2026091000'});
+  await send({id:21,content:'KTX202609001 KTX202609002'});
+  await send({id:22,content:'MBVCB.1 KTX202609001 chuyen tien',transferAmount:579000});
+  await send({id:23,content:'KTX-202609-001'});
+  for (const id of [20,21,22,23]) assert.equal(held(id),'REVIEW',`transfer ${id} is held`);
+  assert.deepEqual(['a','b','c'].map(statusOf),['UNPAID','UNPAID','UNPAID']);
+  await send({id:24,content:'MBVCB.123.ktx202609001.CT tu 0123 toi KTX'});
+  assert.equal(statusOf('a'),'PAID');
+  await send({id:25,content:'NGUYEN VAN A KTX202609002 FT26356',code:'FT26356'});
+  assert.equal(statusOf('b'),'PAID');
+  await send({id:26,content:'thanh toan',code:'KTX202609100'});
+  assert.equal(statusOf('c'),'PAID');
+  await send({id:27,content:'lan hai KTX202609001'});
+  assert.equal(held(27),'REVIEW','a paid invoice takes no second payment');
+  assert.equal(scalar('SELECT count(*) FROM payments'),4);
+  console.log('SePay reads the invoice code inside the transfer content, and holds anything ambiguous');
 } finally { server.close(); sql.close(); }

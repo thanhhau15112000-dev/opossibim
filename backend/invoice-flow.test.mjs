@@ -129,7 +129,8 @@ try {
   console.log('05. Webhook match marks paid, logs received and matched, closes the QR: PASS');
 
   // 6. Reconciliation: a transfer with extra words waits for review, then a manual match settles it.
-  const noisy = await transfer('CK tien phong KTX202510002', namInv.totalAmount);
+  // A code written with dashes is not read as a code; the admin gets it as a suggestion instead.
+  const noisy = await transfer('CK tien phong KTX-202510-002', namInv.totalAmount);
   assert.equal(one('SELECT status FROM invoices WHERE id=?', namInv.id).status, 'UNPAID');
   const review = (await json(await call('/api/bank-transactions?status=REVIEW', { cookie: admin }), 200)).data;
   assert.deepEqual(review.map((t) => [t.id, t.suggestedCode]), [[noisy, 'KTX202510002']]);

@@ -11,6 +11,19 @@ const transfer = z.object({
   code: z.string().nullish(),
 });
 
+/**
+ * The invoice code a transfer names. Banks add their own text around it, so it is read out of the content, with
+ * SePay's `code` as a fallback. The whole run of digits is taken, so a month's 1000th code is never read as its
+ * 100th. Two different codes name none, and the transfer waits for review.
+ */
+function invoiceCodeIn(content: string, sepayCode?: string | null) {
+  for (const text of [content, sepayCode ?? '']) {
+    const codes = [...new Set(text.toUpperCase().match(/KTX\d+/g))];
+    if (codes.length) return codes.length === 1 ? codes[0] : null;
+  }
+  return null;
+}
+
 export function sepayWebhook(db: D1Database, secret: string, account: string): RequestHandler {
   return async (req, res) => {
     const stamp = req.get('X-SePay-Timestamp') ?? '';
@@ -35,7 +48,7 @@ export function sepayWebhook(db: D1Database, secret: string, account: string): R
     const id = randomUUID();
     const now = new Date().toISOString();
     const description = tx.content.trim();
-    const code = tx.code?.trim() || description;
+    const code = invoiceCodeIn(description, tx.code);
     try {
       await db.batch([
         db.prepare(`INSERT INTO bank_transactions(id,sepay_id,received_at,account_number,description,amount,status)
