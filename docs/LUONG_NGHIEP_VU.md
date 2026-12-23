@@ -8,7 +8,7 @@
 
 Hệ thống gồm **2 vai trò**:
 
-1. **Ban quản lý KTX (`ADMIN`)**: Toàn quyền quản trị danh mục tòa/phòng/giường, quản lý hồ sơ sinh viên, duyệt đơn đăng ký nội trú, xếp/chuyển/trả phòng, lập hóa đơn & thu phí, tiếp nhận sự cố, tự liên hệ thợ sửa, cập nhật tiến độ phiếu bảo trì và xem Dashboard vận hành.
+1. **Ban quản lý KTX (`ADMIN`)**: Toàn quyền quản trị danh mục tòa/phòng/giường, quản lý hồ sơ sinh viên, mở đợt đăng ký, xác nhận đơn đăng ký nội trú, tạo đơn thay sinh viên, xếp/chuyển/trả phòng, lập hóa đơn & thu phí, tiếp nhận sự cố, tự liên hệ thợ sửa, cập nhật tiến độ phiếu bảo trì và xem Dashboard vận hành.
 2. **Sinh viên nội trú (`STUDENT`)**: Đăng ký tài khoản/nộp đơn nội trú, xem Cổng sinh viên (phòng/giường đang ở, đơn đăng ký, hóa đơn & công nợ của riêng mình), gửi phiếu báo hỏng thiết bị cho phòng đang ở, cập nhật thông tin liên hệ và nhận thông báo.
 
 ### Ma trận phân quyền theo chức năng
@@ -18,9 +18,10 @@ Hệ thống gồm **2 vai trò**:
 | Đăng nhập bằng Google và xem hồ sơ cá nhân | ✅ | ✅ |
 | Xem & đánh dấu đã đọc Thông báo của bản thân | ✅ | ✅ |
 | Quản lý hồ sơ sinh viên (Thêm / Sửa / Khóa / Tìm kiếm / Lọc) | ✅ | Chỉ xem hồ sơ bản thân |
-| Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem tòa/loại phòng khi đăng ký & phòng đang ở |
-| Gửi đơn đăng ký nội trú | ❌ | ✅ |
-| Duyệt / Từ chối đơn đăng ký nội trú | ✅ | ❌ |
+| Quản lý Tòa nhà, Phòng, Giường & Sơ đồ phòng | ✅ (CRUD) | Xem loại phòng khi đăng ký & phòng đang ở |
+| Mở đợt đăng ký, đặt số suất, xếp lịch nhận phòng | ✅ | ❌ |
+| Gửi đơn đăng ký nội trú | ✅ (tạo thay sinh viên) | ✅ |
+| Xác nhận / Từ chối đơn đăng ký nội trú | ✅ | ❌ |
 | Xếp giường / Nhận phòng / Chuyển phòng / Trả phòng | ✅ | Chỉ xem lịch sử lưu trú của mình |
 | Lập hóa đơn và thu phí | Phát hành, đối soát, ghi nhận tiền mặt | Xem và thanh toán hóa đơn cá nhân qua SePay |
 | Gửi phiếu báo hỏng thiết bị phòng ở | ✅ (tạo hộ nếu cần) | ✅ (chỉ phòng mình đang ở) |
@@ -38,11 +39,16 @@ Hệ thống gồm **2 vai trò**:
 
 ```mermaid
 flowchart TD
-    A["Sinh viên đăng ký / đăng nhập"] --> B["Nộp đơn đăng ký nội trú<br/>(Trạng thái: Chờ duyệt)"]
-    B --> C{"Ban quản lý xét duyệt"}
-    C -- "Từ chối (Bắt buộc nhập lý do)" --> D["Đơn: Từ chối<br/>+ Gửi thông báo cho SV"]
-    C -- "Phê duyệt" --> E["Đơn: Đã duyệt<br/>+ Gửi thông báo cho SV"]
-    E --> F["Xếp giường trống & Nhận phòng<br/>(Tạo Hợp đồng/Lưu trú Đang ở,<br/>Giường -> Đang có người ở)"]
+    R0["Ban quản lý mở đợt đăng ký"] --> R1["Sinh viên nộp đơn<br/>(Diện, loại phòng)"]
+    R1 --> R2{"Còn suất?"}
+    R2 -- "Còn" --> R3["Đơn: Giữ suất"]
+    R2 -- "Hết" --> R4["Đơn: Chờ bổ sung"]
+    R4 -- "Có suất trống" --> R3
+    R3 --> R5["Xếp sẵn tòa, giường<br/>+ Gửi lịch nhận phòng"]
+    R5 --> R6{"Sinh viên đến quầy,<br/>BQL xem thẻ"}
+    R6 -- "Quá hẹn không đến" --> R7["Mất suất<br/>-> Chuyển cho danh sách chờ"]
+    R6 -- "Từ chối (bắt buộc nhập lý do)" --> R8["Đơn: Từ chối<br/>+ Gửi thông báo cho SV"]
+    R6 -- "Xác nhận" --> F["Nhận giường<br/>(Tạo Hợp đồng/Lưu trú Đang ở)"]
     F --> G["Giai đoạn lưu trú tại KTX"]
 
     G --> H["Hàng tháng/kỳ: BQL lập hóa đơn<br/>(Phòng + Điện nước mới >= cũ)"]
@@ -75,7 +81,7 @@ flowchart TD
 - **Tác nhân**: Cả hai vai trò (`ADMIN`, `STUDENT`).
 - **Luồng xử lý**:
   1. Cả hai vai trò đăng nhập bằng Google. Worker xác minh chữ ký, nơi phát hành, ứng dụng nhận, hạn, email và mã ngẫu nhiên của lượt đăng nhập.
-  2. Tra cứu bằng Google sub. Khi liên kết lần đầu, chỉ dùng email Gmail hoặc Google Workspace đã xác minh để nhận tài khoản cấp trước. Giữ nguyên vai trò hiện có. Người mới nhận STUDENT và cần đối chiếu mã sinh viên trước khi đăng ký nội trú.
+  2. Tra cứu bằng Google sub. Khi liên kết lần đầu, chỉ dùng email Gmail hoặc Google Workspace đã xác minh để nhận tài khoản cấp trước. Giữ nguyên vai trò hiện có. Người mới nhận STUDENT. Mã sinh viên chỉ gắn vào tài khoản khi ban quản lý xem thẻ và xác nhận đơn (Luồng 2).
   3. Giao diện lấy phiên qua `/api/auth/me` và điều hướng theo vai trò.
      - `ADMIN` -> `/admin/dashboard`
      - `STUDENT` -> `/student/portal`
@@ -84,31 +90,73 @@ flowchart TD
 
 ---
 
-### Luồng 2: Đăng ký nội trú & Duyệt đơn
+### Luồng 2: Đăng ký nội trú theo đợt
 
 - **Tác nhân**: Sinh viên (`STUDENT`), Ban quản lý (`ADMIN`).
-- **Tiền điều kiện**: Sinh viên có tài khoản hoạt động và chưa có đơn nào đang ở trạng thái `Chờ duyệt`. Mỗi đơn gắn với một kỳ ở (`semester`).
+- **Tiền điều kiện**: Đợt đăng ký đang mở. Mỗi đơn gắn với một kỳ ở (`semester`); mỗi tài khoản chỉ có một đơn còn hiệu lực trong một kỳ.
+- **Lịch kỳ**: HK1 từ tháng 8 đến tháng 1, HK2 từ tháng 2 đến tháng 5, HK3 (hè) tháng 6 và 7.
 - **Vòng đời trạng thái đơn**:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ChoDuyet: SV nộp đơn (chọn Tòa / Loại phòng)
-    ChoDuyet --> DaDuyet: BQL nhấn Duyệt
-    ChoDuyet --> TuChoi: BQL nhấn Từ chối (bắt buộc có lý do)
-    DaDuyet --> [*]: Chuyển sang Luồng 4 (Xếp giường) hoặc giữ chỗ hiện tại nếu là đơn gia hạn
+    [*] --> GiuSuat: Nộp đơn, còn suất
+    [*] --> ChoBoSung: Nộp đơn, hết suất
+    [*] --> CanKiemTra: Không khớp danh sách trường
+    CanKiemTra --> GiuSuat: BQL kiểm tra đạt, còn suất
+    CanKiemTra --> ChoBoSung: BQL kiểm tra đạt, hết suất
+    CanKiemTra --> TuChoi: BQL từ chối (bắt buộc có lý do)
+    ChoBoSung --> GiuSuat: Có suất trống
+    GiuSuat --> DaXacNhan: BQL xem thẻ và xác nhận
+    GiuSuat --> ChoBoSung: Bỏ diện ưu tiên khi đang có người chờ
+    GiuSuat --> MatSuat: Quá hẹn không đến
+    GiuSuat --> TuChoi: BQL từ chối (bắt buộc có lý do)
+    ChoBoSung --> TuChoi: BQL từ chối (bắt buộc có lý do)
+    DaXacNhan --> [*]
+    MatSuat --> [*]
     TuChoi --> [*]
 ```
 
-- **Quy tắc nghiệp vụ**:
-  - Sinh viên hoàn thiện hồ sơ trước khi nộp đơn: mã sinh viên, giới tính, khoa, điện thoại và người thân liên hệ. Mã sinh viên và giới tính chỉ nhập một lần; nhập sai thì liên hệ Ban quản lý.
-  - Sinh viên chọn **Kỳ ở**, **Tòa nhà** và **Loại phòng** mong muốn, nộp đơn online. Chỉ hiện tòa và loại phòng thuộc khu của sinh viên.
-  - Mở đăng ký cho kỳ đang diễn ra và kỳ kế tiếp. Lịch kỳ: HK1 từ tháng 8 đến tháng 1, HK2 từ tháng 2 đến tháng 5, HK3 (hè) tháng 6 và 7.
-  - Mỗi sinh viên chỉ có một đơn chờ duyệt, và mỗi kỳ chỉ một đơn chờ duyệt hoặc đã duyệt.
-  - Đơn đã duyệt mà sinh viên chưa có chỗ ở chuyển sang danh sách **Chờ xếp giường** cho đến khi nhận phòng (Luồng 4.1).
-  - Sinh viên đang ở muốn ở tiếp kỳ sau thì nộp **đơn gia hạn** cho kỳ mới. Đơn được duyệt thì giữ nguyên giường và lần ở hiện tại. Hết kỳ mà không gia hạn thì làm thủ tục trả phòng (mục 4.3).
-  - Ban quản lý xem danh sách đơn (lọc theo trạng thái `Chờ duyệt` / `Đã duyệt` / `Từ chối`).
-  - Khi **Từ chối**, hệ thống **bắt buộc** nhập `lý do từ chối` (không cho phép để trống).
-  - Ngay khi đơn chuyển trạng thái (`Đã duyệt` hoặc `Từ chối`), hệ thống tự động tạo **Thông báo trong ứng dụng** gửi tới tài khoản Sinh viên đó.
+#### 2.1. Mở đợt
+1. Sinh viên đang ở gia hạn trước. Đơn gia hạn được duyệt thì giữ nguyên giường và lần ở hiện tại. Thời gian ở tối đa 4 năm, tính từ kỳ ở đầu tiên. Hết kỳ mà không gia hạn thì làm thủ tục trả phòng (mục 4.3).
+2. Ban quản lý đặt kỳ ở, thời gian đăng ký và số suất theo loại phòng, tách riêng nam và nữ. Số suất không vượt số giường còn nhận được sau khi gia hạn; đơn tạo thủ công cũng tính vào số suất.
+3. Diện ưu tiên đăng ký trước. Diện thường đăng ký sau, với số suất còn lại.
+4. Thông báo mở đợt đăng cả ngoài hệ thống (bảng tin, mạng xã hội) vì sinh viên mới chưa có tài khoản.
+
+#### 2.2. Nộp đơn
+1. Sinh viên đăng nhập Google, khai mã sinh viên, giới tính, khoa, điện thoại và người thân liên hệ.
+2. Sinh viên chọn **diện thường** hoặc **diện ưu tiên**. Diện ưu tiên chọn thêm đối tượng và xem giấy tờ cần mang theo.
+3. Sinh viên chọn **loại phòng**; màn hình hiện giá và số suất còn lại. Chỉ hiện loại phòng thuộc khu của sinh viên. Sinh viên không chọn tòa và giường.
+4. Hệ thống so thông tin với danh sách sinh viên của trường. Đơn không khớp chuyển sang `Cần kiểm tra`, chưa được tính suất; sinh viên đến văn phòng để ban quản lý kiểm tra. Khi chưa có danh sách của trường thì bỏ qua bước này.
+5. Đơn hợp lệ giữ suất theo thứ tự nộp, hết suất thì vào danh sách bổ sung. Nộp xong, sinh viên biết ngay mình đã giữ suất hay đang chờ, kèm số thứ tự.
+
+Thông tin khai trong đơn chỉ có giá trị sau khi ban quản lý xem thẻ. Người khác khai cùng mã sinh viên không chặn được chính chủ nộp đơn.
+
+#### 2.3. Nhận phòng
+1. Hệ thống xếp sẵn tòa và giường, chia lịch nhận phòng theo tòa và gửi thông báo. Diện ưu tiên đến ngày đầu tiên.
+2. Ban quản lý xem thẻ sinh viên, với diện ưu tiên xem thêm giấy chứng nhận, rồi xác nhận. Một thao tác này gắn mã sinh viên vào tài khoản, duyệt đơn và giao giường (mục 4.1).
+3. Không có giấy chứng nhận thì đơn chuyển thành diện thường và xuống cuối danh sách: đang có người chờ thì suất chuyển cho người đứng đầu, không ai chờ thì sinh viên giữ suất.
+4. Quá hẹn không đến thì mất suất.
+5. Mọi tài khoản `ADMIN` đều xác nhận được diện ưu tiên; ban quản lý tự phân công người phụ trách.
+
+#### 2.4. Danh sách bổ sung
+Danh sách chờ tách theo loại phòng và giới tính. Suất trống được chuyển theo thứ tự:
+1. Người đã chờ từ đợt chính. Đơn bị bỏ diện ưu tiên đứng cuối nhóm này.
+2. Người đổi ý lúc nhận phòng, ví dụ muốn sang loại phòng khác.
+3. Người đăng ký ở đợt bổ sung.
+
+Hết người chờ mà vẫn còn suất thì ban quản lý mở đợt bổ sung.
+
+#### 2.5. Tạo đơn thủ công
+Dành cho sinh viên không tự đăng ký được hoặc vào ở ngoài thời gian đăng ký.
+1. Ban quản lý nhập mã sinh viên. Đã có hồ sơ thì mở hồ sơ đó, chưa có thì tạo mới.
+2. Nhập Gmail của sinh viên (bắt buộc). Sinh viên đăng nhập bằng Gmail này sẽ thấy đúng hồ sơ.
+3. Xem thẻ, tạo đơn và xác nhận giường.
+
+Ban quản lý sửa được mã sinh viên khi nhập sai và đổi Gmail khi sinh viên mất tài khoản. Hệ thống lưu người tạo, người sửa, người xác nhận và thời điểm.
+
+Khi từ chối đơn, hệ thống **bắt buộc** nhập `lý do từ chối`. Đơn đổi trạng thái thì sinh viên nhận **Thông báo trong ứng dụng**.
+
+Hiện hệ thống mới có nộp đơn theo kỳ, duyệt và xếp giường là hai bước riêng, mã sinh viên bị khóa ngay khi sinh viên lưu hồ sơ và ngày nhận không được ở tương lai. Chưa làm: đợt đăng ký, số suất, diện ưu tiên, so danh sách trường, danh sách bổ sung, lịch nhận phòng, tạo đơn thủ công, sửa mã sinh viên và Gmail, giới hạn 4 năm.
 
 ---
 
@@ -119,6 +167,7 @@ stateDiagram-v2
 - **Tình trạng giường & Quy ước màu sắc trên sơ đồ phòng** (suy ra từ lần ở đang hiệu lực và cờ bảo trì, không lưu thành cột riêng):
   - **Trống** — **Màu xanh lá**: Không có lần ở đang hiệu lực và không bảo trì. Có thể xếp sinh viên.
   - **Đang ở** — **Màu xanh dương**: Có 1 lần ở đang hiệu lực.
+  - **Giữ chỗ**: Đã xác nhận cho sinh viên nhưng chưa tới ngày nhận. Không tính là còn chỗ.
   - **Bảo trì** — **Màu vàng / cam**: Giường hoặc phòng đang bảo trì, không nhận người mới.
 - **Quy tắc nghiệp vụ**:
   - Mã phòng phải là **duy nhất trong cùng một tòa nhà** (`UNIQUE(building_id, room_code)`).
@@ -136,7 +185,7 @@ Sơ đồ cho phép lọc theo tòa, tầng, khu và trạng thái. Mỗi phòng
 | Trạng thái phòng | Điều kiện xét theo thứ tự |
 |---|---|
 | Bảo trì (`MAINTENANCE`) | Phòng đang bảo trì, hoặc mọi giường chưa có người đều đang bảo trì. Vẫn hiển thị người đang ở. |
-| Đầy (`FULL`) | Tất cả giường đã có người ở. |
+| Đầy (`FULL`) | Tất cả giường đã có người ở hoặc đang giữ chỗ. |
 | Còn chỗ (`AVAILABLE`) | Còn ít nhất một giường trống không bảo trì. |
 
 Tòa ngừng hoạt động không hiện trên sơ đồ. Khi tạo phòng, hệ thống tạo luôn đủ giường theo sức chứa.
@@ -152,8 +201,8 @@ Ban quản lý nhập mã sinh viên hoặc một phần họ tên. Nếu trùng
 - **Tác nhân**: Ban quản lý (`ADMIN`).
 
 #### 4.1. Xếp giường & Nhận phòng (Check-in)
-1. BQL chọn sinh viên có đơn đã duyệt. Duyệt đơn chưa giữ giường.
-2. Chọn Tòa -> Phòng -> Giường **Trống** đúng khu.
+1. BQL mở đơn đang giữ suất và xem thẻ sinh viên.
+2. Giữ giường đã xếp sẵn hoặc chọn giường **Trống** khác đúng khu. Xác nhận trước kỳ thì ngày nhận là ngày đầu kỳ, sơ đồ hiển thị giường đang giữ chỗ cho đến ngày đó.
 3. Hệ thống thực hiện trong **1 giao dịch (Transaction)**:
    - Kiểm tra giường chưa có lần ở đang hiệu lực, phòng và giường không bảo trì.
    - Kiểm tra sinh viên chưa có bản ghi lưu trú đang hoạt động (`ACTIVE`).
@@ -186,7 +235,7 @@ Ví dụ, Minh chuyển từ A101 sang B203 ngày 16/03. A101 tính phí từ ng
 1. Quản lý đặt giá điện theo kWh, nước theo m³ và ngày hiệu lực. Sinh viên xem được giá hiện hành và lịch sử. Chưa tự đồng bộ biểu giá Nhà nước.
 2. Lần đầu nhập chỉ số gốc. Sau đó hệ thống lấy số cuối lần trước, quản lý chỉ nhập số mới. Chặn số giảm. Chốt khi hết tháng, đổi giá hoặc có người trả phòng giữa kỳ.
 3. Tự tính từng loại phí bằng chênh lệch chỉ số nhân đơn giá của khoảng ghi. Chia theo ngày ở của từng người trên tổng ngày ở của cả phòng. Làm tròn đến đồng, phân phần dư theo phần lẻ lớn nhất. Nếu không có người ở mà vẫn tiêu thụ, chuyển quản lý kiểm tra.
-4. Đầu tháng phát hành một hóa đơn cho mỗi sinh viên của tháng trước. Gộp các phòng đã ở, tách dòng tiền phòng, điện và nước. Trả phòng giữa tháng thì phát hành sớm cho người rời đi, giữ phần của người còn lại cho cuối kỳ. Không lập trùng.
+4. Đầu tháng phát hành một hóa đơn cho mỗi sinh viên của tháng trước. Gộp các phòng đã ở, tách dòng tiền phòng, điện và nước. Giường xác nhận trước kỳ thì tiền phòng tính từ ngày đầu kỳ; tháng ở không trọn tính theo số ngày ở trên số ngày thật của tháng. Trả phòng giữa tháng thì phát hành sớm cho người rời đi, giữ phần của người còn lại cho cuối kỳ. Không lập trùng.
 5. Sinh viên xem chi tiết và [trả đủ một lần qua SePay](SEPAY.md), hoặc nộp đủ tiền mặt tại văn phòng. Khi nhận tiền mặt, quản lý ghi nhận khoản thu trên hóa đơn; hệ thống lưu người thu và thời điểm. Hóa đơn chỉ có hai trạng thái UNPAID và PAID. Chờ đối soát là trạng thái của giao dịch ngân hàng.
 6. Chuyển khoản có mã hóa đơn trong nội dung và đúng số tiền được webhook tự ghi thu. Giao dịch không đọc được mã hoặc lệch số tiền chờ quản lý ghép tay hoặc đóng (chuyển thừa, chuyển nhầm), kèm lý do. Mọi bước từ lập hóa đơn, mở QR, báo đã chuyển đến ghi thu đều lưu vào nhật ký thanh toán.
 
@@ -222,7 +271,7 @@ stateDiagram-v2
 #### 7.1. Thông báo trong ứng dụng (In-app Notification)
 - Biểu tượng chuông trên thanh điều hướng hiển thị số lượng thông báo **chưa đọc**.
 - Các sự kiện tự động sinh thông báo:
-  1. Đơn đăng ký nội trú đổi trạng thái (`Đã duyệt` / `Từ chối`) -> gửi tới **Sinh viên**.
+  1. Đơn đăng ký nội trú đổi trạng thái (`Cần kiểm tra` / `Giữ suất` / `Chờ bổ sung` / `Đã xác nhận` / `Mất suất` / `Từ chối`) hoặc có lịch nhận phòng -> gửi tới **Sinh viên**.
   2. Hóa đơn mới được phát hành -> gửi tới **Sinh viên**.
   3. Yêu cầu bảo trì chuyển sang `Hoàn thành` -> gửi tới **Sinh viên**.
 - Người dùng bấm vào thông báo sẽ cập nhật trạng thái `chưa đọc` -> `đã đọc`.
@@ -230,14 +279,14 @@ stateDiagram-v2
 #### 7.2. Dashboard vận hành (`ADMIN`)
 Hiển thị thẻ thống kê nhanh và biểu đồ theo Tòa nhà / Kỳ:
 - Tỷ lệ giường: `Trống` / `Đang ở` / `Đang bảo trì`.
-- Số lượng **đơn đăng ký chờ duyệt**.
+- Số suất còn lại, số **đơn đang giữ suất** và **đơn chờ bổ sung**.
 - Số lượng **sự cố bảo trì chưa xử lý** (`Mới tạo` + `Đang xử lý`).
 - **Tổng công nợ** chưa thu theo tòa hoặc theo kỳ.
 
 #### 7.3. Cổng sinh viên (`STUDENT`)
 Trang tổng quan cá nhân gom đủ 4 khối thông tin:
 1. Thông tin **Phòng / Giường** đang ở (tòa nhà, số phòng, mã giường, ngày nhận phòng).
-2. Trạng thái **Đơn đăng ký nội trú** mới nhất.
+2. Trạng thái **Đơn đăng ký nội trú** mới nhất, số thứ tự chờ hoặc lịch nhận phòng.
 3. Danh sách **Hóa đơn chưa thanh toán** & tổng công nợ hiện tại.
 4. Nút lối tắt **Gửi báo hỏng nhanh** + danh sách phiếu bảo trì gần nhất.
 
@@ -262,7 +311,7 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 
 | STT | Tình huống / Edge Case | Cách xử lý chuẩn | Mã lỗi HTTP |
 | :-: | :--- | :--- | :-: |
-| 1 | Trùng mã sinh viên (`student_code`) hoặc trùng `email` | Ràng buộc `UNIQUE` ở DB + kiểm tra ở Service trước khi tạo/sửa | `409` / `400` |
+| 1 | Trùng mã sinh viên (`student_code`) hoặc trùng `email` | Ràng buộc `UNIQUE` ở DB + kiểm tra ở Service trước khi tạo/sửa. Áp dụng cho mã đã xác nhận trên hồ sơ; mã khai trong đơn được phép trùng | `409` / `400` |
 | 2 | Trùng mã phòng trong cùng một tòa nhà | Ràng buộc `UNIQUE(building_id, room_code)` | `409` / `400` |
 | 3 | Xếp 2 sinh viên vào cùng 1 giường | Unique index một lần ở `ACTIVE` mỗi giường (`active_bed`) + trigger chặn khoảng ở chồng nhau | `409` |
 | 4 | Xếp sinh viên vào giường đang có người, phòng/giường bảo trì hoặc sai khu | Trigger `valid_stay` kiểm tra đơn đã duyệt, cờ bảo trì và khu; số giường không vượt sức chứa nhờ trigger `bed_capacity` | `400` / `409` |
@@ -272,3 +321,7 @@ Các tình huống sau **bắt buộc phải chặn ở cả tầng Backend lẫ
 | 8 | Sinh viên cố truy cập API quản trị hoặc sửa ID xem dữ liệu SV khác | Middleware `requireRole` + kiểm tra `resource.studentId === req.user.studentId` | `403` |
 | 9 | Phiên hết hạn hoặc không hợp lệ | Máy chủ chặn và trả lỗi chuẩn | `401` |
 | 10 | Nhận chuyển khoản vượt số còn nợ | Giữ nguyên giao dịch để [đối soát](SEPAY.md), không tự trừ nợ | Chờ đối soát |
+| 11 | Hai đơn cùng lấy suất cuối | Đếm suất và ghi đơn trong cùng một giao dịch; đơn sau vào danh sách bổ sung | — |
+| 12 | Một tài khoản nộp hai đơn còn hiệu lực trong cùng kỳ | Ràng buộc `UNIQUE` ở DB | `409` |
+| 13 | Nộp đơn ngoài thời gian của đợt | Máy chủ từ chối | `400` |
+| 14 | Đặt số suất vượt số giường còn nhận được | Kiểm tra khi mở đợt và khi sửa số suất | `400` |
