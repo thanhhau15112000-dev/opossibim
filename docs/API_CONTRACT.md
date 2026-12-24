@@ -119,7 +119,7 @@ Worker dùng Express và D1, chia lớp `routes` → `controllers` → `services
 | Sơ đồ phòng | `/api/rooms/overview` | `ADMIN` | `GET` theo `buildingId`, `floor`, `genderType`, `status` |
 | Tra cứu nơi ở | `/api/students/locations` | `ADMIN` | `GET ?search=...` theo mã hoặc họ tên, trả chỗ ở hiện tại hoặc `null` |
 | Báo cáo | `/api/reports/:type` | `ADMIN` | `GET` xem trước, thêm `format=csv` để tải toàn bộ kết quả cùng bộ lọc |
-| Dashboard | `/api/dashboard/summary` | `ADMIN` | `GET /` |
+| Dashboard | `/api/dashboard/summary` | `ADMIN` | `GET /` (đã có): chuyển khoản chờ đối soát, hóa đơn quá hạn, hóa đơn chưa trả mà sinh viên báo đã chuyển (mỗi nhóm gồm số lượng, tổng tiền và 3 dòng đầu), thu và còn nợ của 6 kỳ gần nhất |
 
 Sinh viên chỉ xem tòa và loại phòng phù hợp khi đăng ký, cùng thông tin chỗ ở của mình. Sinh viên không được xem danh sách người ở từng giường, tra cứu toàn KTX hoặc xuất báo cáo. Máy chủ trả 403 khi vượt quyền, kể cả khi tải tệp trực tiếp.
 

@@ -191,6 +191,22 @@ try {
   assert.equal(readingCount(), before, 'a refused month writes nothing');
   assert.equal((await json(await call('/api/invoices/period?month=2025-09', { cookie: admin }), 200)).data.nextMonth, '2025-12');
   console.log('09. Only the month after the latest closed one can be closed: PASS');
+
+  // 10. Dashboard summary: admin only, totals match the tables, months oldest first.
+  await json(await call('/api/dashboard/summary', { cookie: minh }), 403);
+  const { data: summary } = await json(await call('/api/dashboard/summary', { cookie: admin }), 200);
+  const unpaid = one("SELECT COUNT(*) AS count, COALESCE(SUM(total_amount),0) AS amount FROM invoices WHERE status='UNPAID'");
+  assert.equal(summary.overdue.count, unpaid.count, 'every billed month here is long past its due date');
+  assert.equal(summary.overdue.items.length, Math.min(3, unpaid.count));
+  assert.ok(!('total' in (summary.overdue.items[0] ?? {})));
+  assert.equal(summary.claimed.count, one(`SELECT COUNT(DISTINCT i.id) AS n FROM invoices i
+    JOIN payment_events e ON e.invoice_id=i.id WHERE i.status='UNPAID' AND e.type='TRANSFER_CLAIMED'`).n);
+  assert.ok(summary.claimed.items.every((i) => i.claimedAt && i.month));
+  assert.equal(summary.review.count, one("SELECT COUNT(*) AS n FROM bank_transactions WHERE status='REVIEW'").n);
+  assert.deepEqual(summary.months.map((m) => m.month), [...summary.months.map((m) => m.month)].sort());
+  assert.equal(summary.months.reduce((s, m) => s + m.collected + m.outstanding, 0),
+    one('SELECT SUM(total_amount) AS n FROM invoices').n);
+  console.log('10. Dashboard summary is admin only and matches the invoice tables: PASS');
 } finally {
   close();
 }

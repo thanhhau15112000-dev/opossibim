@@ -1,19 +1,22 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { AlarmClock, ArrowLeftRight, ArrowRight, BedDouble, ClipboardList, Flame, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BarChartCard } from '../components/charts/BarChartCard';
 import { Avatar, Badge, Button, Card, LoadingSkeleton } from '../components/ui';
-import { revenueChartByPeriod } from '../data/mockData';
+import { useApiData } from '../hooks/useApiData';
 import { localizeLabel } from '../i18n/localizeData';
-import { daysSinceVn, formatMoney } from '../lib/format';
-import type { RegistrationDto, RoomDto } from '../types/dorm';
+import { daysSinceVn, formatDate, formatDateTime, formatMoney } from '../lib/format';
+import type { DashboardSummaryDto, MaintenanceTicket, RegistrationDto, RoomDto } from '../types/dorm';
+import { openQueue, STATUS_TONE } from './maintenanceQueue';
 import { pendingQueue } from './registrationQueue';
 import './features.css';
 
 export interface DashboardViewProps {
   rooms: RoomDto[] | null;
   registrations: RegistrationDto[] | null;
+  /** Null where the maintenance feature has no API yet, which is everywhere but staging. */
+  tickets: MaintenanceTicket[] | null;
 }
 
 interface BedCount {
@@ -35,9 +38,11 @@ function countBeds(room: RoomDto, into: BedCount) {
 }
 
 /** ADMIN home: what needs a decision today, then how full the dorm is. */
-export function DashboardView({ rooms, registrations }: DashboardViewProps) {
-  const { t } = useTranslation();
+export function DashboardView({ rooms, registrations, tickets }: DashboardViewProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'vi';
   const navigate = useNavigate();
+  const summary = useApiData<DashboardSummaryDto>('/api/dashboard/summary');
 
   const beds = useMemo(() => {
     const all = emptyCount();
@@ -71,37 +76,154 @@ export function DashboardView({ rooms, registrations }: DashboardViewProps) {
   const needsBed = (registrations ?? []).filter((r) => r.needsBed).length;
   const oldestWait = queue.reduce((max, r) => (r.submittedAt ? Math.max(max, daysSinceVn(r.submittedAt)) : max), 0);
 
-  if (!rooms || !registrations) return <LoadingSkeleton rows={6} />;
+  const repairs = useMemo(() => openQueue(tickets ?? []), [tickets]);
+  const urgent = repairs.filter((tk) => tk.priority === 'urgent').length;
+  const roomsDown = useMemo(() => (rooms ?? [])
+    .map((r) => ({ ...r, down: r.beds.filter((b) => b === 'maintenance').length }))
+    .filter((r) => r.roomMaintenance || r.down > 0), [rooms]);
+
+  // The money figures arrive with the rest, so the page is laid out once.
+  if (!rooms || !registrations || (!summary.data && !summary.failed)) return <LoadingSkeleton rows={6} />;
 
   const bedTotal = total(beds.all);
   const occupancy = Math.round((beds.all.occupied / Math.max(1, bedTotal)) * 100);
   const openRegistrations = (state?: object) => navigate('/admin/registrations', { state });
+  const openBilling = (state?: object) => navigate('/admin/billing', { state });
+  const money = summary.data;
 
   return (
     <div className="dash">
-      <Card className="dash-todo">
-        <button type="button" className="dash-todo__cell" onClick={() => openRegistrations()}>
-          <span className="dash-todo__label">{t('dashboard.todoPending')}</span>
-          <span className={`dash-todo__value${queue.length ? ' is-hot' : ''}`}>{queue.length}</span>
-          <span className="dash-todo__hint">
-            {queue.length === 0 ? t('dashboard.todoPendingNone')
-              : oldestWait > 0 ? t('dashboard.todoOldest', { count: oldestWait }) : t('dashboard.todoToday')}
-          </span>
-          <ArrowRight className="dash-todo__go" size={16} aria-hidden="true" />
-        </button>
-        <button type="button" className="dash-todo__cell" onClick={() => openRegistrations({ tab: 'needsBed' })}>
-          <span className="dash-todo__label">{t('dashboard.todoNeedsBed')}</span>
-          <span className={`dash-todo__value${needsBed ? ' is-hot' : ''}`}>{needsBed}</span>
-          <span className="dash-todo__hint">{t('dashboard.todoNeedsBedHint')}</span>
-          <ArrowRight className="dash-todo__go" size={16} aria-hidden="true" />
-        </button>
-        <button type="button" className="dash-todo__cell" onClick={() => navigate('/admin/rooms')}>
-          <span className="dash-todo__label">{t('dashboard.todoMaintenance')}</span>
-          <span className="dash-todo__value">{beds.all.maintenance}</span>
-          <span className="dash-todo__hint">{t('dashboard.todoClosedRooms', { count: beds.closedRooms })}</span>
-          <ArrowRight className="dash-todo__go" size={16} aria-hidden="true" />
-        </button>
+      <Card className="dash-todo dash-todo--five">
+        <TodoCell
+          icon={<ClipboardList size={18} />} label={t('dashboard.todoPending')} value={queue.length} tone="warning"
+          hint={queue.length === 0 ? t('dashboard.todoPendingNone')
+            : oldestWait > 0 ? t('dashboard.todoOldest', { count: oldestWait }) : t('dashboard.todoToday')}
+          onClick={() => openRegistrations()}
+        />
+        <TodoCell
+          icon={<BedDouble size={18} />} label={t('dashboard.todoNeedsBed')} value={needsBed} tone="warning"
+          hint={t('dashboard.todoNeedsBedHint')} onClick={() => openRegistrations({ tab: 'needsBed' })}
+        />
+        <TodoCell
+          icon={<ArrowLeftRight size={18} />} label={t('dashboard.todoReview')} value={money?.review.count ?? null} tone="warning"
+          hint={!money ? '' : money.review.count ? t('dashboard.todoReviewHint', { amount: formatMoney(money.review.amount) }) : t('dashboard.todoReviewNone')}
+          onClick={() => openBilling({ tab: 'reconcile' })}
+        />
+        <TodoCell
+          icon={<AlarmClock size={18} />} label={t('dashboard.todoOverdue')} value={money?.overdue.count ?? null} tone="danger"
+          hint={!money ? '' : money.overdue.count
+            ? t('dashboard.todoOverdueHint', { amount: formatMoney(money.overdue.amount) }) : t('dashboard.todoOverdueNone')}
+          onClick={() => openBilling(money?.overdue.items[0] ? { month: money.overdue.items[0].month } : undefined)}
+        />
+        {tickets ? (
+          <TodoCell
+            icon={<Wrench size={18} />} label={t('dashboard.todoRepairs')} value={repairs.length} tone={urgent ? 'danger' : 'warning'}
+            hint={urgent ? t('dashboard.todoRepairsHint', { count: urgent }) : t('dashboard.todoRepairsNone')}
+            onClick={() => navigate('/admin/maintenance')}
+          />
+        ) : (
+          <TodoCell
+            icon={<Wrench size={18} />} label={t('dashboard.todoMaintenance')} value={beds.all.maintenance} tone="warning"
+            hint={t('dashboard.todoClosedRooms', { count: beds.closedRooms })} onClick={() => navigate('/admin/rooms')}
+          />
+        )}
       </Card>
+
+      <div className="dash-pair">
+        <Card className="section-card">
+          <div className="section-head">
+            <h2 className="section-title">{t('dashboard.paymentsTitle')}</h2>
+            <button type="button" className="text-link-btn" onClick={() => openBilling()}>{t('dashboard.paymentsOpen')}</button>
+          </div>
+          {!money ? (
+            <div className="dash-empty">
+              <p className="cell-sub">{t('dashboard.paymentsFailed')}</p>
+              <Button size="sm" variant="outline" onClick={summary.reload}>{t('auth.retryBtn')}</Button>
+            </div>
+          ) : money.review.count + money.claimed.count + money.overdue.count === 0 ? (
+            <p className="cell-sub dash-empty">{t('dashboard.paymentsClear')}</p>
+          ) : (
+            <>
+              {money.review.count > 0 && (
+                <ItemList title={t('dashboard.reviewList')} count={money.review.count}>
+                  {money.review.items.map((tx) => (
+                    <ItemRow
+                      key={tx.id} tone="warning" title={tx.description} sub={formatDate(tx.receivedAt)}
+                      side={formatMoney(tx.amount)} onClick={() => openBilling({ tab: 'reconcile' })}
+                    />
+                  ))}
+                </ItemList>
+              )}
+              {money.claimed.count > 0 && (
+                <ItemList title={t('dashboard.claimedList')} count={money.claimed.count}>
+                  {money.claimed.items.map((inv) => (
+                    <ItemRow
+                      key={inv.id} tone="info" title={inv.studentName}
+                      sub={`${inv.invoiceCode} · ${t('billing.claimed', { time: formatDateTime(inv.claimedAt) })}`}
+                      side={formatMoney(inv.totalAmount)} onClick={() => openBilling({ month: inv.month, invoiceId: inv.id })}
+                    />
+                  ))}
+                </ItemList>
+              )}
+              {money.overdue.count > 0 && (
+                <ItemList title={t('dashboard.overdueList')} count={money.overdue.count}>
+                  {money.overdue.items.map((inv) => (
+                    <ItemRow
+                      key={inv.id} tone="danger" title={inv.studentName}
+                      sub={`${inv.invoiceCode} · ${t('dashboard.dueOn', { date: formatDate(inv.dueDate) })}`}
+                      side={formatMoney(inv.totalAmount)} onClick={() => openBilling({ month: inv.month, invoiceId: inv.id })}
+                    />
+                  ))}
+                </ItemList>
+              )}
+            </>
+          )}
+        </Card>
+
+        <Card className="section-card">
+          <div className="section-head">
+            <h2 className="section-title">{t('dashboard.issuesTitle')}</h2>
+            <button type="button" className="text-link-btn" onClick={() => navigate(tickets ? '/admin/maintenance' : '/admin/rooms')}>
+              {t(tickets ? 'common.viewAll' : 'dashboard.viewRooms')}
+            </button>
+          </div>
+          {repairs.length + roomsDown.length === 0 && <p className="cell-sub dash-empty">{t('dashboard.issuesClear')}</p>}
+          {repairs.length > 0 && (
+            <ItemList
+              title={t('dashboard.repairList')} count={repairs.length}
+              note={<Badge tone="neutral">{t('dashboard.demoTickets')}</Badge>}
+            >
+              {repairs.slice(0, 3).map((tk) => {
+                const age = daysSinceVn(tk.createdAt);
+                return (
+                  <ItemRow
+                    key={tk.id} tone={tk.priority === 'urgent' ? 'danger' : STATUS_TONE[tk.status] === 'info' ? 'info' : 'warning'}
+                    title={localizeLabel(tk.equipment, lang)}
+                    sub={`${t('maintenance.roomValue', { room: tk.roomCode })} · ${age > 0 ? t('dashboard.waitDays', { count: age }) : t('dashboard.waitToday')}`}
+                    side={tk.priority === 'urgent'
+                      ? <Badge tone="danger" variant="chip"><Flame size={12} />{t('maintenancePriority.urgent')}</Badge>
+                      : <Badge tone={STATUS_TONE[tk.status]}>{t(`maintenanceStatus.${tk.status}`)}</Badge>}
+                    onClick={() => navigate('/admin/maintenance')}
+                  />
+                );
+              })}
+            </ItemList>
+          )}
+          {roomsDown.length > 0 && (
+            <ItemList title={t('dashboard.roomList')} count={roomsDown.length}>
+              {roomsDown.slice(0, 3).map((r) => (
+                <ItemRow
+                  key={r.id} tone="warning" title={r.roomCode} sub={t('dorm.buildingLabel', { code: r.buildingCode })}
+                  side={r.roomMaintenance ? t('dashboard.roomClosed') : t('dashboard.bedsDown', { count: r.down })}
+                  onClick={() => navigate('/admin/rooms')}
+                />
+              ))}
+            </ItemList>
+          )}
+        </Card>
+      </div>
+
+      {money && <CollectionChart months={money.months} />}
 
       <div className="dash-grid">
         <Card className="section-card">
@@ -195,35 +317,82 @@ export function DashboardView({ rooms, registrations }: DashboardViewProps) {
         )}
       </Card>
 
-      {import.meta.env.MODE === 'staging' && <SampleRevenueChart />}
     </div>
   );
 }
 
-/** Sample figures, rendered on staging only so they stay out of the production bundle. */
-function SampleRevenueChart() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'vi';
-  const chartData = useMemo(
-    () => Object.fromEntries(Object.entries(revenueChartByPeriod).map(([key, rows]) => [
-      key,
-      rows.map((row) => ({ ...row, label: localizeLabel(row.label, lang) })),
-    ])),
-    [lang],
+type Tone = 'warning' | 'danger' | 'info';
+
+/** One number the office has to act on. The icon takes the status colour only while something is waiting. */
+function TodoCell({ icon, label, value, hint, tone, onClick }: {
+  icon: ReactNode; label: string; value: number | null; hint: string; tone: 'warning' | 'danger'; onClick: () => void;
+}) {
+  return (
+    <button type="button" className={`dash-todo__cell${value ? ` is-${tone}` : ''}`} onClick={onClick}>
+      <span className="dash-todo__icon" aria-hidden="true">{icon}</span>
+      <span className="dash-todo__label">{label}</span>
+      <span className="dash-todo__value">{value ?? '—'}</span>
+      <span className="dash-todo__hint">{hint}</span>
+      <ArrowRight className="dash-todo__go" size={16} aria-hidden="true" />
+    </button>
   );
+}
+
+function ItemList({ title, count, note, children }: { title: string; count: number; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="dash-list">
+      <h3 className="dash-list__title">{title} <b className="tabular-nums">{count}</b>{note}</h3>
+      {children}
+    </section>
+  );
+}
+
+function ItemRow({ tone, title, sub, side, onClick }: {
+  tone: Tone; title: string; sub: string; side: ReactNode; onClick: () => void;
+}) {
+  return (
+    <button type="button" className="dash-row" onClick={onClick}>
+      <span className={`status-dot status-dot--${tone}`} aria-hidden="true" />
+      <span className="dash-row__text">
+        <span className="cell-primary dash-row__title">{title}</span>
+        <span className="cell-sub tabular-nums">{sub}</span>
+      </span>
+      <span className="dash-row__side tabular-nums">{side}</span>
+    </button>
+  );
+}
+
+/** Money billed in each of the last six periods, split by whether it has arrived. */
+function CollectionChart({ months }: { months: DashboardSummaryDto['months'] }) {
+  const { t, i18n } = useTranslation();
+  const compact = useMemo(
+    () => new Intl.NumberFormat(i18n.language === 'en' ? 'en' : 'vi', { notation: 'compact', maximumFractionDigits: 2 }),
+    [i18n.language],
+  );
+  const billed = months.reduce((sum, m) => sum + m.collected + m.outstanding, 0);
+  const collected = months.reduce((sum, m) => sum + m.collected, 0);
+  // Rounded down, so 100% only shows once nothing is owed.
+  const percent = Math.floor((collected / Math.max(1, billed)) * 100);
+
   return (
     <BarChartCard
-      title={t('dashboard.revenueChartTitle')}
-      dataByPeriod={chartData}
-      periodOptions={[
-        { value: '6m', label: t('dashboard.period6m') },
-        { value: '12m', label: t('dashboard.period12m') },
-      ]}
-      periodAriaLabel={t('dashboard.periodAria')}
-      unitLabel={t('common.millionUnit')}
-      primarySeriesLabel={t('dashboard.seriesRoomFee')}
-      secondarySeriesLabel={t('dashboard.seriesUtilityFee')}
+      title={t('dashboard.collectionTitle')}
+      // MM/YY, short enough for six columns on a phone.
+      data={months.map((m) => ({ label: `${m.month.slice(5)}/${m.month.slice(2, 4)}`, primary: m.collected, secondary: m.outstanding }))}
+      primarySeriesLabel={t('dashboard.seriesCollected')}
+      secondarySeriesLabel={t('dashboard.seriesOutstanding')}
       totalLabel={t('dashboard.seriesTotal')}
+      formatValue={formatMoney}
+      formatTick={(value) => compact.format(value)}
+      emptyText={t('dashboard.collectionEmpty')}
+      summary={billed > 0 && (
+        <div className="dash-collect">
+          <span className="cell-sub tabular-nums">{t('dashboard.collectedShare', { percent, total: formatMoney(billed) })}</span>
+          <div className="dash-bar" aria-hidden="true">
+            <span className="dash-bar__seg dash-bar__seg--collected" style={{ flexGrow: percent / 100 }} />
+          </div>
+        </div>
+      )}
     />
   );
 }

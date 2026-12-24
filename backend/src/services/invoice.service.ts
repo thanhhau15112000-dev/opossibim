@@ -237,6 +237,37 @@ export function createInvoiceService(db: D1Database, payee?: Payee) {
       return { month, invoices: students.length, rooms: rooms.length, unbilled };
     },
 
+    /** What the office still has to collect or reconcile, and the last six billed months. */
+    async summary(today = todayVn()) {
+      // COUNT/SUM over the whole set sit on each of the rows shown, so a list and its totals share one query.
+      type Totalled = Record<string, unknown> & { count: number; total: number };
+      const top = ({ results }: { results: Totalled[] }) => ({
+        count: results[0]?.count ?? 0,
+        amount: results[0]?.total ?? 0,
+        items: results.map(({ count: _count, total: _total, ...item }) => item),
+      });
+      const invoiceRows = `SELECT i.id, i.invoice_code AS invoiceCode, i.billing_month AS month, i.due_date AS dueDate,
+            i.total_amount AS totalAmount, u.full_name AS studentName,
+            (SELECT max(e.created_at) FROM payment_events e WHERE e.invoice_id=i.id AND e.type='TRANSFER_CLAIMED') AS claimedAt,
+            COUNT(*) OVER() AS count, SUM(i.total_amount) OVER() AS total
+          FROM invoices i JOIN students st ON st.id=i.student_id JOIN users u ON u.id=st.user_id
+          WHERE i.status='UNPAID'`;
+      const [review, overdue, claimed, months] = await Promise.all([
+        db.prepare(`SELECT id, description, amount, received_at AS receivedAt, COUNT(*) OVER() AS count, SUM(amount) OVER() AS total
+          FROM bank_transactions WHERE status='REVIEW' ORDER BY received_at DESC LIMIT 3`).all<Totalled>(),
+        db.prepare(`${invoiceRows} AND i.due_date<? ORDER BY i.due_date, i.invoice_code LIMIT 3`).bind(today).all<Totalled>(),
+        db.prepare(`${invoiceRows} AND claimedAt IS NOT NULL ORDER BY claimedAt, i.invoice_code LIMIT 3`).all<Totalled>(),
+        db.prepare(`SELECT billing_month AS month,
+            SUM(CASE WHEN status='PAID' THEN total_amount ELSE 0 END) AS collected,
+            SUM(CASE WHEN status='UNPAID' THEN total_amount ELSE 0 END) AS outstanding
+          FROM invoices GROUP BY billing_month ORDER BY billing_month DESC LIMIT 6`).all(),
+      ]);
+      return {
+        review: top(review), overdue: top(overdue), claimed: top(claimed),
+        months: months.results.reverse(),
+      };
+    },
+
     /** ADMIN sees a month; a student sees all of their own invoices. */
     async list(ownerUserId: string | null, month: string | null) {
       const query = ownerUserId

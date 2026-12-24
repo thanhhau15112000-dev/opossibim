@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -31,9 +32,15 @@ type Tab = 'invoices' | 'close' | 'reconcile';
 export function BillingView() {
   const { t } = useTranslation();
   const today = todayVn();
-  const months = useMemo(() => pastMonths(today, 12), [today]);
-  const [tab, setTab] = useState<Tab>('invoices');
-  const [month, setMonth] = useState(months[0]);
+  // The dashboard links straight to a tab, and for an invoice to its month and detail.
+  const link = useLocation().state as { tab?: Tab; month?: string; invoiceId?: string } | null;
+  // An overdue invoice can be older than the twelve months the picker offers.
+  const recent = pastMonths(today, 12);
+  const months = link?.month && !recent.includes(link.month) ? [...recent, link.month] : recent;
+  const [tab, setTab] = useState<Tab>(link?.tab ?? 'invoices');
+  const [month, setMonth] = useState(link?.month ?? months[0]);
+  // Held here so that switching tabs does not reopen an invoice already closed.
+  const [openId, setOpenId] = useState<string | null>(link?.invoiceId ?? null);
   const review = useApiData<BankTransactionDto[]>('/api/bank-transactions?status=REVIEW');
 
   return (
@@ -48,7 +55,11 @@ export function BillingView() {
           { value: 'reconcile', label: t('billing.tabReconcile'), count: review.data?.length },
         ]}
       />
-      {tab === 'invoices' && <InvoicesTab month={month} months={months} onMonth={setMonth} today={today} />}
+      {tab === 'invoices' && (
+        <InvoicesTab
+          month={month} months={months} onMonth={setMonth} today={today} openId={openId} onOpen={setOpenId}
+        />
+      )}
       {tab === 'close' && (
         <ClosePeriodTab key={month} month={month} months={months} onMonth={setMonth} onClosed={() => setTab('invoices')} />
       )}
@@ -59,14 +70,14 @@ export function BillingView() {
 
 type StatusFilter = 'UNPAID' | 'PAID' | 'all';
 
-function InvoicesTab({ month, months, onMonth, today }: {
+function InvoicesTab({ month, months, onMonth, today, openId, onOpen }: {
   month: string; months: string[]; onMonth: (m: string) => void; today: string;
+  openId: string | null; onOpen: (id: string | null) => void;
 }) {
   const { t } = useTranslation();
   const { data, failed, loading, reload } = useApiData<InvoiceDto[]>(`/api/invoices?month=${month}`);
   const [status, setStatus] = useState<StatusFilter>('UNPAID');
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
   const invoices = useMemo(() => data ?? [], [data]);
 
   const sum = useMemo(() => {
@@ -124,7 +135,7 @@ function InvoicesTab({ month, months, onMonth, today }: {
       header: '',
       align: 'right',
       render: (inv) => (
-        <button type="button" className="text-link-btn" onClick={() => setOpenId(inv.id)}>{t('common.view')}</button>
+        <button type="button" className="text-link-btn" onClick={() => onOpen(inv.id)}>{t('common.view')}</button>
       ),
     },
   ];
@@ -188,7 +199,7 @@ function InvoicesTab({ month, months, onMonth, today }: {
         <DataTable columns={columns} rows={rows} getRowKey={(inv) => inv.id} emptyText={t('billing.noMatch')} />
       )}
 
-      {openId && <InvoiceModal id={openId} onClose={() => setOpenId(null)} onPaid={reload} />}
+      {openId && <InvoiceModal id={openId} onClose={() => onOpen(null)} onPaid={reload} />}
     </>
   );
 }

@@ -1,4 +1,3 @@
-import type { BarDatum } from '../components/charts/BarChartCard';
 import type {
   MaintenanceTicket,
   Resident,
@@ -75,25 +74,6 @@ export const initialResidents: Resident[] = [
     feeStatus: 'paid',
   },
 ];
-
-export const revenueChartByPeriod: Record<string, BarDatum[]> = {
-  '6m': [
-    { label: 'T1', roomFee: 148, utilityFee: 37 },
-    { label: 'T2', roomFee: 152, utilityFee: 40 },
-    { label: 'T3', roomFee: 142, utilityFee: 36 },
-    { label: 'T4', roomFee: 164, utilityFee: 46 },
-    { label: 'T5', roomFee: 158, utilityFee: 46 },
-    { label: 'T6', roomFee: 174, utilityFee: 52 },
-  ],
-  '12m': [
-    { label: 'T7', roomFee: 152, utilityFee: 43 },
-    { label: 'T8', roomFee: 166, utilityFee: 49 },
-    { label: 'T9', roomFee: 204, utilityFee: 56 },
-    { label: 'T10', roomFee: 194, utilityFee: 54 },
-    { label: 'T11', roomFee: 184, utilityFee: 51 },
-    { label: 'T12', roomFee: 196, utilityFee: 56 },
-  ],
-};
 
 export const initialMaintenance: MaintenanceTicket[] = [
   {

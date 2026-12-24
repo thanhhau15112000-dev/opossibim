@@ -15,7 +15,6 @@ import {
   SearchInput,
   SegmentedTabs,
   Select,
-  type BadgeTone,
 } from '../components/ui';
 import { localizeLabel } from '../i18n/localizeData';
 import { daysSinceVn, formatDate } from '../lib/format';
@@ -27,6 +26,7 @@ import type {
   MaintenanceTicket,
   Resident,
 } from '../types/dorm';
+import { isOpen, PRIORITY_ORDER, STATUS_TONE } from './maintenanceQueue';
 import './features.css';
 
 export interface MaintenanceViewProps {
@@ -44,14 +44,7 @@ export interface MaintenanceViewProps {
 type Filter = 'open' | 'completed' | 'cancelled' | 'all';
 type Action = { id: string; mode: 'complete' | 'cancel' };
 
-const STATUS_TONE: Record<MaintenanceStatus, BadgeTone> = {
-  new: 'warning',
-  in_progress: 'info',
-  completed: 'success',
-  cancelled: 'neutral',
-};
 const STATUS_ORDER: Record<MaintenanceStatus, number> = { new: 0, in_progress: 1, completed: 2, cancelled: 3 };
-const PRIORITY_ORDER: Record<MaintenancePriority, number> = { urgent: 0, medium: 1, low: 2 };
 const CANCEL_REASONS: MaintenanceCancelReason[] = ['duplicate', 'working', 'not_dorm', 'other'];
 
 /** Equipment found in a room, grouped by the trade that repairs it. */
@@ -62,8 +55,6 @@ const EQUIPMENT: Record<string, string[]> = {
   'Nội thất': ['Giường tầng', 'Tủ đồ', 'Bàn ghế', 'Khóa cửa'],
 };
 const CATEGORIES = Object.keys(EQUIPMENT);
-
-const isOpen = (tk: MaintenanceTicket) => tk.status === 'new' || tk.status === 'in_progress';
 
 export function MaintenanceView({
   tickets,

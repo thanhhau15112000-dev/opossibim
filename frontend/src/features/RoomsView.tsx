@@ -18,9 +18,11 @@ const bedTone: Record<BedState, BadgeTone> = { empty: 'success', occupied: 'info
 const ROOM_TYPES = ['STANDARD_4', 'AC_4', 'SERVICE_2'];
 
 /** ADMIN room map grouped by building and floor; the bed layout is the only place to toggle maintenance and transfer a resident. */
-export function RoomsView() {
+export function RoomsView({ onChanged }: { onChanged?: () => void }) {
   const { t } = useTranslation();
   const { data, failed, loading, reload } = useApiData<RoomDto[]>('/api/rooms');
+  // After a write the dashboard's copy of the rooms is stale too.
+  const changed = () => { reload(); onChanged?.(); };
   const [building, setBuilding] = useState('all');
   const [floor, setFloor] = useState('all');
   const [gender, setGender] = useState('all');
@@ -72,8 +74,8 @@ export function RoomsView() {
         </>
       )}
 
-      {openRoom && <RoomBedsModal room={openRoom} onClose={() => setOpenRoom(null)} onChanged={reload} />}
-      {creating && <CreateRoomModal buildings={buildings} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); reload(); }} />}
+      {openRoom && <RoomBedsModal room={openRoom} onClose={() => setOpenRoom(null)} onChanged={changed} />}
+      {creating && <CreateRoomModal buildings={buildings} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); changed(); }} />}
     </>
   );
 }

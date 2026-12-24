@@ -264,6 +264,25 @@ export interface InvoiceDetailDto extends InvoiceDto {
   payTo: { bank: string; account: string; amount: number; content: string } | null;
 }
 
+export interface DashboardInvoiceDto {
+  id: string;
+  invoiceCode: string;
+  month: string;
+  dueDate: string;
+  totalAmount: number;
+  studentName: string;
+  claimedAt: string | null;
+}
+
+export interface DashboardSummaryDto {
+  /** Bank transfers held because no invoice could be matched automatically. */
+  review: { count: number; amount: number; items: { id: string; description: string; amount: number; receivedAt: string }[] };
+  overdue: { count: number; amount: number; items: DashboardInvoiceDto[] };
+  /** Unpaid invoices whose student said they had transferred. */
+  claimed: { count: number; amount: number; items: DashboardInvoiceDto[] };
+  months: { month: string; collected: number; outstanding: number }[];
+}
+
 export interface UtilityRateDto { id: string; effectiveFrom: string; electricPrice: number; waterPrice: number }
 
 export interface PeriodRoomDto {

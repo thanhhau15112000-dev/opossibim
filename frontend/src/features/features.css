@@ -2208,6 +2208,190 @@
   color: var(--color-status-warning-text);
 }
 
+.dash-todo--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.dash-todo__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+}
+
+.dash-todo__cell.is-warning .dash-todo__icon {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+.dash-todo__cell.is-danger .dash-todo__icon {
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-text);
+}
+
+.dash-todo__cell.is-warning .dash-todo__value {
+  color: var(--color-status-warning-text);
+}
+
+.dash-todo__cell.is-danger .dash-todo__value {
+  color: var(--color-status-danger-text);
+}
+
+.dash-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.dash-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0 4px;
+}
+
+.dash-list {
+  margin-top: 12px;
+}
+
+.dash-list__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.dash-list__title b {
+  color: var(--color-text-primary);
+}
+
+.dash-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  border: none;
+  border-top: 1px solid var(--color-border-subtle);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-row:hover .dash-row__title {
+  color: var(--color-text-brand);
+}
+
+.dash-row:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: -2px;
+}
+
+.dash-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-row__title,
+.dash-row__text .cell-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dash-row__side {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.dash-collect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.dash-collect .dash-bar {
+  width: 100%;
+}
+
+.dash-bar__seg--collected {
+  background: var(--color-chart-primary);
+}
+
+/* Bars grow once as the dashboard opens; data refreshes keep the same elements, so nothing replays. */
+.dash .dash-bar__seg {
+  transform-origin: left;
+  animation: dash-grow-x 0.5s ease-out backwards;
+}
+
+.dash .chart-bar-col__rect {
+  transform-origin: bottom;
+  animation: dash-grow-y 0.5s ease-out backwards;
+}
+
+@keyframes dash-grow-x {
+  from { transform: scaleX(0); }
+}
+
+@keyframes dash-grow-y {
+  from { transform: scaleY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .dash-bar__seg,
+  .dash .chart-bar-col__rect {
+    animation: none;
+  }
+}
+
+/* Shared rows keep the five numbers on one line when a label wraps. */
+@media (min-width: 721px) {
+  .dash-todo--five .dash-todo__cell {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    justify-items: start;
+    align-content: start;
+  }
+}
+
+@media (max-width: 1200px) {
+  .dash-todo--five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dash-todo--five .dash-todo__cell {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+}
+
+/* Three over two: no divider along the card's own edges. */
+@media (min-width: 721px) and (max-width: 1200px) {
+  .dash-todo--five .dash-todo__cell:nth-child(-n + 3) {
+    border-top: none;
+  }
+
+  .dash-todo--five .dash-todo__cell:nth-child(4) {
+    border-left: none;
+  }
+}
+
 .dash-todo__hint {
   font-size: 12.5px;
   color: var(--color-text-muted);
@@ -2390,14 +2574,20 @@
 }
 
 @media (max-width: 960px) {
-  .dash-grid {
+  .dash-grid,
+  .dash-pair {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  .dash-todo {
+  .dash-todo,
+  .dash-todo--five {
     grid-template-columns: 1fr;
+  }
+
+  .dash-todo__icon {
+    display: none;
   }
 
   .dash-todo__cell {

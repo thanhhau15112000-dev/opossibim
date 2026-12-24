@@ -13,7 +13,7 @@ import { publicAuthRoutes, sessionAuthRoutes } from './routes/auth.routes.js';
 import {
   bedRoutes, notificationRoutes, registrationRoutes, stayRoutes, studentRoutes,
 } from './routes/dorm.routes.js';
-import { bankTransactionRoutes, invoiceRoutes, rateRoutes } from './routes/invoice.routes.js';
+import { bankTransactionRoutes, dashboardRoutes, invoiceRoutes, rateRoutes } from './routes/invoice.routes.js';
 import { roomRoutes } from './routes/room.routes.js';
 import { createAuthService } from './services/auth.service.js';
 import { createInvoiceService, type Payee } from './services/invoice.service.js';
@@ -56,6 +56,7 @@ export function createApp({ db, googleClientId, appOrigin, sepay, payee }: AppCo
   app.use('/api/auth', sessionAuthRoutes(auth));
   app.use('/api/rooms', roomRoutes(rooms, stays));
   app.use('/api/beds', bedRoutes(stays));
+  app.use('/api/dashboard', dashboardRoutes(invoices));
   app.use('/api/stays', stayRoutes(stays));
   app.use('/api/students', studentRoutes(createStudentController(createStudentService(db))));
   app.use('/api/registrations', registrationRoutes(createRegistrationController(createRegistrationService(db))));

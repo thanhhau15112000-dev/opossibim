@@ -18,6 +18,12 @@ export function invoiceRoutes(c: ReturnType<typeof createInvoiceController>) {
   return router;
 }
 
+export function dashboardRoutes(c: ReturnType<typeof createInvoiceController>) {
+  const router = Router();
+  router.get('/summary', admin, c.summary);
+  return router;
+}
+
 export function rateRoutes(c: ReturnType<typeof createInvoiceController>) {
   const router = Router();
   router.get('/', anyone, c.rates);

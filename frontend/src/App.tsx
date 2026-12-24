@@ -245,11 +245,11 @@ function AuthenticatedWorkspace() {
       <Routes>
         {/* ADMIN */}
         <Route path="/admin/dashboard" element={admin(
-          <DashboardView rooms={roomsApi.data} registrations={registrationsApi.data} />,
+          <DashboardView rooms={roomsApi.data} registrations={registrationsApi.data} tickets={isStaging ? tickets : null} />,
         )} />
-        <Route path="/admin/rooms" element={admin(<RoomsView />)} />
+        <Route path="/admin/rooms" element={admin(<RoomsView onChanged={roomsApi.reload} />)} />
         <Route path="/admin/residents" element={admin(<StudentsView globalSearch={searchValue} />)} />
-        <Route path="/admin/registrations" element={admin(<RegistrationsView onChanged={registrationsApi.reload} />)} />
+        <Route path="/admin/registrations" element={admin(<RegistrationsView onChanged={() => { registrationsApi.reload(); roomsApi.reload(); }} />)} />
         <Route path="/admin/notices" element={admin(<NoticesView onChanged={inbox.reload} />)} />
 
         {/* STUDENT */}

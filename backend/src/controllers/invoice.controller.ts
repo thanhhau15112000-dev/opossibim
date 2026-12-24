@@ -31,6 +31,9 @@ export function createInvoiceController(invoices: InvoiceService) {
     async closePeriod(req: Request, res: Response) {
       res.status(201).json({ success: true, data: await invoices.closePeriod(userOf(res).id, parse(closePeriodSchema, req.body)) });
     },
+    async summary(_req: Request, res: Response) {
+      res.json({ success: true, data: await invoices.summary() });
+    },
     async list(req: Request, res: Response) {
       const filter = req.query.month === undefined ? null : parse(month, req.query.month);
       res.json({ success: true, data: await invoices.list(ownerScope(res), filter) });
