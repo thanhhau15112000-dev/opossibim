@@ -15,7 +15,6 @@ export interface DataTableProps<T> {
   columns: TableColumn<T>[];
   rows: T[];
   getRowKey: (row: T) => string;
-  headerStyle?: 'uppercase' | 'title';
   summaryText?: string;
   page?: number;
   totalPages?: number;
@@ -25,12 +24,13 @@ export interface DataTableProps<T> {
 
 /**
  * Generic SaaS data table with optional pagination footer.
+ * On narrow screens each row becomes a card: every cell shows its column header as a label,
+ * and right-aligned (action) cells span the card, so nothing is pushed off screen.
  */
 export function DataTable<T>({
   columns,
   rows,
   getRowKey,
-  headerStyle = 'uppercase',
   summaryText,
   page = 1,
   totalPages = 1,
@@ -43,7 +43,7 @@ export function DataTable<T>({
   return (
     <Card className="ui-table-card">
       <div className="ui-table-scroll">
-        <table className={`ui-table ui-table--${headerStyle}`}>
+        <table className="ui-table ui-table--title">
           <thead>
             <tr>
               {columns.map((col) => (
@@ -72,7 +72,8 @@ export function DataTable<T>({
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      style={col.align === 'right' ? { textAlign: 'right' } : undefined}
+                      data-label={col.header}
+                      className={col.align === 'right' ? 'ui-table__cell--end' : undefined}
                     >
                       {col.render(row)}
                     </td>

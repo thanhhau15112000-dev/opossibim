@@ -79,9 +79,10 @@ async function loginRole(sub, email, hd = 'itc.edu.vn') {
 }
 
 try {
-  // Seed ADMIN & TECHNICIAN users (STUDENT auto-created on first Google sign-in)
+  // Seed the ADMIN user (STUDENT is auto-created on first Google sign-in)
   db.prepare("INSERT INTO users(id,email,full_name,role) VALUES('u-adm','admin@itc.edu.vn','Admin','ADMIN')").run();
-  db.prepare("INSERT INTO users(id,email,full_name,role) VALUES('u-tech','tech@itc.edu.vn','Tech','TECHNICIAN')").run();
+  // Only ADMIN and STUDENT exist; the database refuses any other role
+  assert.throws(() => db.prepare("INSERT INTO users(id,email,full_name,role) VALUES('u-tech','tech@itc.edu.vn','Tech','TECHNICIAN')").run(), /INVALID_ROLE/);
 
   // TC1: /api/health returns 200 without auth
   const healthRes = await callApi('/api/health');
@@ -94,18 +95,15 @@ try {
   assert.equal((await callApi('/api/rooms')).status, 401);
   console.log('TC02. Unauthenticated /api/auth/me & /api/rooms (401): PASS');
 
-  // TC3: Sign in all 3 roles
+  // TC3: Sign in both roles
   const adminCookie = await loginRole('sub-admin', 'admin@itc.edu.vn');
-  const techCookie = await loginRole('sub-tech', 'tech@itc.edu.vn');
   const studentCookie = await loginRole('sub-sv', 'sv.new@itc.edu.vn');
   assert.equal((await (await callApi('/api/auth/me', { cookie: adminCookie })).json()).data.role, 'ADMIN');
-  assert.equal((await (await callApi('/api/auth/me', { cookie: techCookie })).json()).data.role, 'TECHNICIAN');
   assert.equal((await (await callApi('/api/auth/me', { cookie: studentCookie })).json()).data.role, 'STUDENT');
-  console.log('TC03. Google sign-in & /api/auth/me for ADMIN, TECHNICIAN, STUDENT: PASS');
+  console.log('TC03. Google sign-in & /api/auth/me for ADMIN and STUDENT: PASS');
 
-  // TC4: RBAC 403 — STUDENT & TECHNICIAN blocked from GET/POST /api/rooms
+  // TC4: RBAC 403 — STUDENT blocked from GET/POST /api/rooms
   assert.equal((await callApi('/api/rooms', { cookie: studentCookie })).status, 403);
-  assert.equal((await callApi('/api/rooms', { cookie: techCookie })).status, 403);
   assert.equal(
     (await callApi('/api/rooms', {
       method: 'POST',
@@ -114,15 +112,7 @@ try {
     })).status,
     403,
   );
-  assert.equal(
-    (await callApi('/api/rooms', {
-      method: 'POST',
-      cookie: techCookie,
-      body: { buildingCode: 'A', roomCode: 'A-999', capacity: 4 },
-    })).status,
-    403,
-  );
-  console.log('TC04. RBAC blocks STUDENT & TECHNICIAN on /api/rooms (403): PASS');
+  console.log('TC04. RBAC blocks STUDENT on /api/rooms (403): PASS');
 
   // TC5: ADMIN creates new room A-109 with 4 beds (201) and reads back from D1 (200)
   const createRes = await callApi('/api/rooms', {

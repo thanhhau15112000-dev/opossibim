@@ -30,21 +30,6 @@
   background: linear-gradient(135deg, var(--color-wash-danger) 0%, var(--color-bg-surface) 64%);
 }
 
-.ui-card--accent-success .ui-stat-card__label {
-  color: var(--color-status-success-text);
-  font-weight: 500;
-}
-
-.ui-card--accent-warning .ui-stat-card__label {
-  color: var(--color-status-warning-text);
-  font-weight: 500;
-}
-
-.ui-card--accent-danger .ui-stat-card__label {
-  color: var(--color-status-danger-text);
-  font-weight: 500;
-}
-
 /* Button */
 .ui-btn {
   display: inline-flex;
@@ -124,8 +109,8 @@
 }
 
 .ui-btn--dark {
-  background: var(--color-text-primary);
-  color: var(--color-text-inverse);
+  background: var(--color-selected-bg);
+  color: var(--color-selected-text);
 }
 
 .ui-btn--dark:hover:not(:disabled) {
@@ -328,103 +313,6 @@
   border-color: var(--color-border-default);
 }
 
-/* StatCard */
-.ui-stat-card {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ui-stat-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ui-stat-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ui-stat-card__icon--blue {
-  background: var(--color-bg-brand-soft);
-  color: var(--color-brand-primary);
-}
-
-.ui-stat-card__icon--indigo {
-  background: var(--color-status-indigo-bg);
-  color: var(--color-status-indigo-text);
-}
-
-.ui-stat-card__icon--green {
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-text);
-}
-
-.ui-stat-card__icon--amber {
-  background: var(--color-status-warning-bg);
-  color: var(--color-status-warning-text);
-}
-
-.ui-stat-card__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ui-stat-card__label {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.ui-stat-card__value {
-  font-size: 26px;
-  line-height: 32px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
-/* SegmentedTabs */
-.ui-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-}
-
-.ui-segmented__item {
-  border: none;
-  background: transparent;
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.ui-segmented__item:hover {
-  color: var(--color-text-primary);
-}
-
-.ui-segmented__item--active {
-  background: var(--color-brand-primary);
-  color: var(--color-text-inverse);
-}
-
-.ui-segmented__item--active:hover {
-  color: var(--color-text-inverse);
-}
-
 /* DataTable */
 .ui-table-card {
   overflow: hidden;
@@ -448,12 +336,6 @@
   font-weight: 600;
 }
 
-.ui-table--uppercase thead th {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .ui-table--title thead th {
   font-size: 12px;
 }
@@ -470,6 +352,79 @@
 
 .ui-table tbody tr:hover {
   background: var(--color-bg-hover);
+}
+
+.ui-table__cell--end {
+  text-align: right;
+}
+
+/* Narrow screens: one card per row, header text moves into each cell as a label. */
+@media (max-width: 860px) {
+  .ui-table thead {
+    display: none;
+  }
+
+  .ui-table,
+  .ui-table tbody,
+  .ui-table tbody tr,
+  .ui-table tbody td {
+    display: block;
+    width: 100%;
+  }
+
+  .ui-table tbody tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .ui-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .ui-table tbody tr:hover {
+    background: none;
+  }
+
+  .ui-table tbody td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: none;
+    text-align: left;
+  }
+
+  .ui-table tbody td::before {
+    content: attr(data-label);
+    padding-top: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  /* Actions span the card and sit at its foot. */
+  .ui-table tbody td.ui-table__cell--end {
+    grid-template-columns: 1fr;
+    padding-top: 10px;
+  }
+
+  .ui-table tbody td.ui-table__cell--end::before {
+    content: none;
+  }
+
+  .ui-table tbody td.ui-table__cell--end > * {
+    justify-self: end;
+  }
+
+  .ui-table tbody td[colspan] {
+    display: block;
+  }
+
+  .ui-table tbody td[colspan]::before {
+    content: none;
+  }
 }
 
 .ui-table__footer {
@@ -505,6 +460,9 @@
 .ui-modal {
   width: 100%;
   max-width: 500px;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
@@ -525,6 +483,7 @@
 }
 
 .ui-modal__header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -539,10 +498,76 @@
 }
 
 .ui-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 20px;
 }
 
+/* A stable dialog keeps its frame; only the new content fades in. */
+.ui-modal--stable .ui-modal__body > * {
+  animation: ui-fade-in 0.16s ease;
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A thin scrollbar with matching padding keeps the content lined up with the footer buttons. */
+@media (hover: hover) and (pointer: fine) {
+  .ui-modal__body {
+    padding-right: 12px;
+  }
+
+  .ui-modal__body::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .ui-modal__body::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: var(--radius-full);
+  }
+}
+
+.ui-modal__footer > .ui-swap > .ui-swap__view {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Swap.tsx: all variants share one cell, so the largest one sets the size. */
+.ui-swap {
+  display: grid;
+}
+
+.ui-swap__view {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.ui-swap__view[data-active] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal--stable .ui-modal__body > * {
+    animation: none;
+  }
+
+  .ui-swap__view[data-active] {
+    transition: none;
+  }
+}
+
 .ui-modal__footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -657,4 +682,118 @@
 .ui-connection-banner__msg {
   font-size: 12px;
   opacity: 0.92;
+}
+
+.ui-modal__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Tabs marked like the sidebar: an inverted copy clipped to the chosen tab. InkTabs.tsx sets --ink-x and --ink-w. */
+.ink-tabs {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.ink-tabs__ink {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--color-selected-bg);
+  clip-path: inset(4px calc(100% - var(--ink-x, 0px) - var(--ink-w, 0px)) 4px var(--ink-x, 0) round 9px);
+  pointer-events: none;
+}
+
+.ink-tabs__ink[hidden] {
+  display: none;
+}
+
+.ink-tabs__ink[data-ready] {
+  transition: clip-path 460ms cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+
+.ink-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 200ms ease;
+}
+
+.ink-tabs__tab:hover {
+  color: var(--color-text-primary);
+}
+
+.ink-tabs__tab[aria-selected='true'] {
+  color: var(--color-text-primary);
+}
+
+.ink-tabs__tab:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+/* Same weight as the row underneath, so both layers line up. No transition: the clip alone moves. */
+.ink-tabs__ink .ink-tabs__tab {
+  color: var(--color-selected-text);
+  transition: none;
+}
+
+.ink-tabs__tab:active {
+  transform: scale(0.98);
+}
+
+/* Smaller size for filters and short choices (SegmentedTabs). */
+.ink-tabs--compact .ink-tabs__tab {
+  height: 30px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .ink-tabs__tab {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 374px) {
+  .ink-tabs__tab {
+    padding: 0 6px;
+  }
+}
+
+.ink-tabs__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-badge-unread-bg);
+  color: var(--color-text-inverse);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-tabs__ink[data-ready] {
+    transition: none;
+  }
 }

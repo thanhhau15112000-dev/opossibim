@@ -1,1128 +1,460 @@
 import { useMemo, useState } from 'react';
-import { useAutoAnimate } from '@formkit/auto-animate/react';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowRightLeft,
-  BedDouble,
-  Building2,
-  LayoutGrid,
-  List,
-  LogOut,
-  MoreVertical,
-  Pencil,
-  Plus,
-  Power,
-  Snowflake,
-  Sparkles,
-  UserPlus,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { ArrowRightLeft, BedSingle, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  DataTable,
-  Input,
-  Modal,
-  SegmentedTabs,
-  Select,
+  Badge, Button, ConnectionErrorBanner, EmptyState, Input, LoadingSkeleton, Modal, Select, Swap,
   type BadgeTone,
-  type TableColumn,
 } from '../components/ui';
-import { localizeLabel } from '../i18n/localizeData';
-import type {
-  DormRegistration,
-  DormRoom,
-  InvoiceStatus,
-  Resident,
-  RoomFilter,
-} from '../types/dorm';
+import { apiErrorMessage, useApiData } from '../hooks/useApiData';
+import { apiClient } from '../lib/api';
+import { formatDate, formatMoney, todayVn } from '../lib/format';
+import type { AvailableBedDto, BedDto, RoomDto } from '../types/dorm';
+import { BedGrid } from './BedGrid';
+import { bedState, bunksOf, type BedState } from './bedState';
 import './features.css';
 
-export interface RoomsViewProps {
-  rooms: DormRoom[];
-  residents: Resident[];
-  registrations: DormRegistration[];
-  onAddRoom: (room: Omit<DormRoom, 'id'>) => Promise<void>;
-  onAssignStudent?: (roomId: string, studentName: string, bedCode: string) => void;
-  onToggleMaintenance?: (roomId: string) => void;
-  onUpdateRoom?: (
-    roomId: string,
-    patch: Partial<
-      Pick<
-        DormRoom,
-        'building' | 'roomCode' | 'roomType' | 'monthlyPrice' | 'capacity' | 'amenities'
-      >
-    >,
-  ) => void;
-  onTransferOccupant?: (fromRoomId: string, occupantName: string, toRoomId: string) => void;
-  onCheckoutOccupant?: (roomId: string, occupantName: string) => void;
-}
+const bedTone: Record<BedState, BadgeTone> = { empty: 'success', occupied: 'info', maintenance: 'warning' };
+const ROOM_TYPES = ['STANDARD_4', 'AC_4', 'SERVICE_2'];
 
-type RoomTypeCategory = 'all' | 'standard' | 'ac' | 'service';
-type ViewMode = 'grid' | 'list';
+/** ADMIN room map grouped by building and floor; the bed layout is the only place to toggle maintenance and transfer a resident. */
+export function RoomsView({ onChanged }: { onChanged?: () => void }) {
+  const { t } = useTranslation();
+  const { data, failed, loading, reload } = useApiData<RoomDto[]>('/api/rooms');
+  // After a write the dashboard's copy of the rooms is stale too.
+  const changed = () => { reload(); onChanged?.(); };
+  const [building, setBuilding] = useState('all');
+  const [floor, setFloor] = useState('all');
+  const [gender, setGender] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [openRoom, setOpenRoom] = useState<RoomDto | null>(null);
+  const [creating, setCreating] = useState(false);
 
-interface AssignDrawerState {
-  mode: 'assign';
-  room: DormRoom;
-  bedCode: string;
-}
+  const rooms = useMemo(() => data ?? [], [data]);
+  const buildings = useMemo(() => [...new Set(rooms.map((r) => r.buildingCode))], [rooms]);
+  const floors = useMemo(() => [...new Set(rooms.map((r) => r.floor))].sort((a, b) => a - b), [rooms]);
+  const visible = rooms.filter((r) =>
+    (building === 'all' || r.buildingCode === building) &&
+    (floor === 'all' || String(r.floor) === floor) &&
+    (gender === 'all' || r.genderType === gender) &&
+    (status === 'all' || r.status === status));
 
-interface OccupiedDrawerState {
-  mode: 'occupied';
-  room: DormRoom;
-  bedCode: string;
-  occupantName: string;
-}
-
-type DrawerState = AssignDrawerState | OccupiedDrawerState | null;
-
-const roomStatusTone: Record<DormRoom['status'], BadgeTone> = {
-  available: 'success',
-  full: 'info',
-  maintenance: 'warning',
-};
-
-const feeToneMap: Record<InvoiceStatus, BadgeTone> = {
-  paid: 'success',
-  partial: 'warning',
-  unpaid: 'danger',
-};
-
-const ROOM_TYPE_PRESETS: Record<
-  string,
-  { price: number; amenities: string[]; defaultCapacity: number }
-> = {
-  'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN': {
-    price: 800000,
-    amenities: ['Giường tầng', 'Quạt trần', 'Wi-Fi'],
-    defaultCapacity: 4,
-  },
-  'PHÒNG 4 GIƯỜNG • MÁY LẠNH': {
-    price: 1100000,
-    amenities: ['Máy lạnh', 'Giường tầng', 'Wi-Fi'],
-    defaultCapacity: 4,
-  },
-  'PHÒNG 2 GIƯỜNG • DỊCH VỤ': {
-    price: 1500000,
-    amenities: ['Máy lạnh', 'Dịch vụ', 'Tủ lạnh mini'],
-    defaultCapacity: 2,
-  },
-};
-
-const formatPrice = (price?: number) =>
-  price ? `${price.toLocaleString('vi-VN')}đ` : '800.000đ';
-
-const getInitials = (name: string) => {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-};
-
-const matchRoomCategory = (roomType: string, category: RoomTypeCategory) => {
-  if (category === 'all') return true;
-  const upper = roomType.toUpperCase();
-  if (category === 'ac') return upper.includes('MÁY LẠNH');
-  if (category === 'service') return upper.includes('DỊCH VỤ');
-  return upper.includes('TIÊU CHUẨN');
-};
-
-export function RoomsView({
-  rooms,
-  residents,
-  registrations,
-  onAddRoom,
-  onAssignStudent,
-  onToggleMaintenance,
-  onUpdateRoom,
-  onTransferOccupant,
-  onCheckoutOccupant,
-}: RoomsViewProps) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'vi';
-  const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 240 });
-
-  // Filters & view mode
-  const [filter, setFilter] = useState<RoomFilter>('all');
-  const [buildingFilter, setBuildingFilter] = useState<string>('all');
-  const [typeFilter, setTypeFilter] = useState<RoomTypeCategory>('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
-
-  // Add / Edit Room Modal
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingRoom, setEditingRoom] = useState<DormRoom | null>(null);
-  const [building, setBuilding] = useState(import.meta.env.MODE === 'staging' ? 'Tòa A' : '');
-  const [roomCode, setRoomCode] = useState('');
-  const [roomType, setRoomType] = useState('PHÒNG 4 GIƯỜNG • TIÊU CHUẨN');
-  const [monthlyPrice, setMonthlyPrice] = useState('800000');
-  const [capacity, setCapacity] = useState('4');
-  const [roomFormErrors, setRoomFormErrors] = useState<Record<string, string>>({});
-
-  // Slide-over Drawer (Assign empty bed OR inspect/transfer/checkout occupied bed)
-  const [drawer, setDrawer] = useState<DrawerState>(null);
-  const [assignName, setAssignName] = useState('');
-  const [assignCode, setAssignCode] = useState('');
-  const [transferRoomId, setTransferRoomId] = useState('');
-
-  // Quick capacity summary metrics
-  const summary = useMemo(() => {
-    const totalBeds = rooms.reduce((sum, r) => sum + r.capacity, 0);
-    const maintenanceBeds = rooms
-      .filter((r) => r.status === 'maintenance')
-      .reduce((sum, r) => sum + r.capacity, 0);
-    const occupiedBeds = rooms
-      .filter((r) => r.status !== 'maintenance')
-      .reduce((sum, r) => sum + r.occupied, 0);
-    const availableBeds = Math.max(0, totalBeds - occupiedBeds - maintenanceBeds);
-    return {
-      totalRooms: rooms.length,
-      totalBeds,
-      occupiedBeds,
-      availableBeds,
-      maintenanceBeds,
-    };
-  }, [rooms]);
-
-  const buildingOptions = useMemo(() => {
-    const unique = Array.from(new Set(rooms.map((r) => r.building)));
-    return [
-      { value: 'all', label: t('rooms.allBuildings') },
-      ...unique.map((b) => ({ value: b, label: localizeLabel(b, lang) })),
-    ];
-  }, [rooms, t, lang]);
-
-  const visibleRooms = useMemo(
-    () =>
-      rooms.filter((r) => {
-        const matchStatus = filter === 'all' || r.status === filter;
-        const matchBuilding = buildingFilter === 'all' || r.building === buildingFilter;
-        const matchType = matchRoomCategory(r.roomType, typeFilter);
-        return matchStatus && matchBuilding && matchType;
-      }),
-    [rooms, filter, buildingFilter, typeFilter],
-  );
-
-  // Candidates from pending/approved registrations for quick-assign in Drawer
-  const candidateRegistrations = useMemo(
-    () => registrations.filter((reg) => reg.status === 'pending' || reg.status === 'approved'),
-    [registrations],
-  );
-
-  const openAddModal = () => {
-    setEditingRoom(null);
-    setBuilding(import.meta.env.MODE === 'staging' ? 'Tòa A' : '');
-    setRoomCode('');
-    setRoomType('PHÒNG 4 GIƯỜNG • TIÊU CHUẨN');
-    setMonthlyPrice('800000');
-    setCapacity('4');
-    setModalOpen(true);
-  };
-
-  const openEditModal = (room: DormRoom) => {
-    setEditingRoom(room);
-    setBuilding(room.building);
-    setRoomCode(room.roomCode);
-    setRoomType(room.roomType);
-    setMonthlyPrice(String(room.monthlyPrice ?? 800000));
-    setCapacity(String(room.capacity));
-    setModalOpen(true);
-  };
-
-  const handleRoomTypePresetChange = (nextType: string) => {
-    setRoomType(nextType);
-    const preset = ROOM_TYPE_PRESETS[nextType];
-    if (preset) {
-      setMonthlyPrice(String(preset.price));
-      if (!editingRoom) {
-        setCapacity(String(preset.defaultCapacity));
-      }
-    }
-  };
-
-  const handleSaveRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const errs: Record<string, string> = {};
-    if (!building.trim()) errs.building = t('common.errRequired');
-    if (roomCode.trim().length < 2) errs.roomCode = t('rooms.errRoomCodeMin');
-    const parsedCap = Number(capacity);
-    if (!Number.isInteger(parsedCap) || parsedCap < 1 || parsedCap > 12) {
-      errs.capacity = t('rooms.errCapacityRange');
-    }
-    const parsedPrice = monthlyPrice.trim() ? Number(monthlyPrice) : 800000;
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      errs.monthlyPrice = t('common.errNonNegative');
-    }
-    if (Object.keys(errs).length > 0) {
-      setRoomFormErrors(errs);
-      return;
-    }
-    setRoomFormErrors({});
-    const cap = parsedCap;
-    const price = parsedPrice;
-    const amenities = ROOM_TYPE_PRESETS[roomType]?.amenities ?? ['Giường tầng', 'Wi-Fi'];
-
-    if (editingRoom) {
-      onUpdateRoom?.(editingRoom.id, {
-        building,
-        roomCode: roomCode.trim(),
-        roomType,
-        monthlyPrice: price,
-        capacity: cap,
-        amenities,
-      });
-      toast.success(t('rooms.toastUpdated', { room: roomCode.trim() }));
-    } else {
-      try {
-        await onAddRoom({
-          building,
-          roomCode: roomCode.trim(),
-          roomType,
-          monthlyPrice: price,
-          amenities,
-          status: 'available',
-          capacity: cap,
-          occupied: 0,
-          occupants: [],
-        });
-      } catch {
-        toast.error(t('rooms.createFailed'));
-        return;
-      }
-      toast.success(t('rooms.toastCreated', { room: roomCode.trim(), capacity: cap }));
-    }
-
-    setModalOpen(false);
-    setEditingRoom(null);
-  };
-
-  const handleToggleMaintenanceAction = (room: DormRoom) => {
-    if (room.status !== 'maintenance' && room.occupied > 0) {
-      toast.error(t('rooms.toastMaintenanceBlocked', { room: room.roomCode }));
-      return;
-    }
-    onToggleMaintenance?.(room.id);
-    toast.success(
-      room.status === 'maintenance'
-        ? t('rooms.toastActivated', { room: room.roomCode })
-        : t('rooms.toastSetMaintenance', { room: room.roomCode }),
-    );
-  };
-
-  const handleAssignSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!drawer || drawer.mode !== 'assign' || !assignName.trim()) return;
-    const displayName = assignCode.trim()
-      ? `${assignName.trim()} (${assignCode.trim().toUpperCase()})`
-      : assignName.trim();
-    onAssignStudent?.(drawer.room.id, displayName, drawer.bedCode);
-    toast.success(
-      t('rooms.toastAssigned', {
-        name: assignName.trim(),
-        room: `${drawer.room.roomCode} (${drawer.bedCode})`,
-      }),
-    );
-    setAssignName('');
-    setAssignCode('');
-    setDrawer(null);
-  };
-
-  const handleOpenOccupiedDrawer = (
-    room: DormRoom,
-    bedCode: string,
-    occupantName: string,
-  ) => {
-    const otherAvailable = rooms.filter(
-      (r) => r.id !== room.id && r.status === 'available' && r.occupied < r.capacity,
-    );
-    setTransferRoomId(otherAvailable[0]?.id ?? '');
-    setDrawer({ mode: 'occupied', room, bedCode, occupantName });
-  };
-
-  const handleTransferFromDrawer = () => {
-    if (!drawer || drawer.mode !== 'occupied' || !transferRoomId) return;
-    const dest = rooms.find((r) => r.id === transferRoomId);
-    if (!dest) return;
-    onTransferOccupant?.(drawer.room.id, drawer.occupantName, transferRoomId);
-    toast.success(
-      t('rooms.toastBedTransferred', {
-        name: drawer.occupantName,
-        room: dest.roomCode,
-      }),
-    );
-    setDrawer(null);
-  };
-
-  const handleCheckoutFromDrawer = (matchedResident?: Resident) => {
-    if (!drawer || drawer.mode !== 'occupied') return;
-    if (matchedResident && matchedResident.feeStatus !== 'paid') {
-      toast.error(t('residents.toastCheckoutBlockedDebt', { name: drawer.occupantName }));
-      return;
-    }
-    onCheckoutOccupant?.(drawer.room.id, drawer.occupantName);
-    toast.success(
-      t('rooms.toastBedCheckedOut', {
-        name: drawer.occupantName,
-        room: drawer.room.roomCode,
-      }),
-    );
-    setDrawer(null);
-  };
-
-  const listColumns: TableColumn<DormRoom>[] = [
-    {
-      key: 'room',
-      header: t('rooms.fieldRoomCode'),
-      render: (room) => (
-        <div className="stack-col">
-          <span className="cell-primary">{localizeLabel(room.roomCode, lang)}</span>
-          <span className="cell-sub">{localizeLabel(room.building, lang)}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'type',
-      header: t('rooms.fieldRoomType'),
-      render: (room) => (
-        <div className="stack-col">
-          <span className="cell-primary">{localizeLabel(room.roomType, lang)}</span>
-          <div className="room-amenities">
-            {(room.amenities ?? []).map((tag) => (
-              <span key={tag} className="amenity-tag">
-                {localizeLabel(tag, lang)}
-              </span>
-            ))}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'price',
-      header: t('rooms.fieldPrice'),
-      render: (room) => (
-        <span className="cell-primary tabular-nums">
-          {formatPrice(room.monthlyPrice)}/{t('rooms.perMonthShort')}
-        </span>
-      ),
-    },
-    {
-      key: 'occupancy',
-      header: t('rooms.occupancyCol'),
-      render: (room) => (
-        <span className="cell-primary tabular-nums">
-          {t('rooms.bedCount', { occupied: room.occupied, capacity: room.capacity })}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: t('billing.colStatus'),
-      render: (room) => (
-        <Badge tone={roomStatusTone[room.status]} variant="chip">
-          <span className={`status-dot status-dot--${roomStatusTone[room.status]}`} />
-          {t(`roomStatus.${room.status}`)}
-        </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      header: t('residents.colActions'),
-      align: 'right',
-      render: (room) => import.meta.env.MODE !== 'staging' ? null : (
-        <div className="table-action-group">
-          {room.status === 'available' && room.occupied < room.capacity && (
-            <Button
-              size="sm"
-              variant="outline"
-              icon={<UserPlus size={14} />}
-              onClick={() =>
-                setDrawer({
-                  mode: 'assign',
-                  room,
-                  bedCode: `G-0${room.occupied + 1}`,
-                })
-              }
-            >
-              {t('rooms.quickAssignBtn')}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Pencil size={14} />}
-            onClick={() => openEditModal(room)}
-            aria-label={t('rooms.actionEditRoom')}
-          />
-        </div>
-      ),
-    },
-  ];
-
-  const matchedResidentForDrawer = useMemo(() => {
-    if (!drawer || drawer.mode !== 'occupied') return undefined;
-    return residents.find(
-      (r) =>
-        r.name.toLowerCase() === drawer.occupantName.toLowerCase() ||
-        drawer.occupantName.toLowerCase().includes(r.name.toLowerCase()),
-    );
-  }, [drawer, residents]);
-
-  const availableTransferTargets = useMemo(() => {
-    if (!drawer || drawer.mode !== 'occupied') return [];
-    return rooms
-      .filter(
-        (r) =>
-          r.id !== drawer.room.id && r.status === 'available' && r.occupied < r.capacity,
-      )
-      .map((r) => ({
-        value: r.id,
-        label: `${r.building} • ${r.roomCode} (${r.capacity - r.occupied}/${r.capacity} ${t('residents.freeBedsShort')})`,
-      }));
-  }, [drawer, rooms, t]);
+  if (loading) return <LoadingSkeleton rows={6} />;
 
   return (
     <>
-      {/* Quick Capacity Summary Bar */}
-      <Card className="room-summary-bar">
-        <div className="room-summary-bar__group">
-          <span className="room-summary-chip">
-            <Building2 size={14} />
-            <span className="tabular-nums">
-              {t('rooms.summaryTotal', {
-                rooms: summary.totalRooms,
-                beds: summary.totalBeds,
-              })}
-            </span>
-          </span>
-          <span className="room-summary-divider" aria-hidden="true" />
-          <span className="room-summary-chip">
-            <span className="status-dot status-dot--info" />
-            <span className="tabular-nums">
-              {t('rooms.summaryOccupied', { count: summary.occupiedBeds })}
-            </span>
-          </span>
-          <span className="room-summary-chip">
-            <span className="status-dot status-dot--success" />
-            <span className="tabular-nums">
-              {t('rooms.summaryAvailable', { count: summary.availableBeds })}
-            </span>
-          </span>
-          <span className="room-summary-chip">
-            <span className="status-dot status-dot--warning" />
-            <span className="tabular-nums">
-              {t('rooms.summaryMaintenance', { count: summary.maintenanceBeds })}
-            </span>
-          </span>
-        </div>
-
-        <div className="view-mode-switch" role="group" aria-label={t('rooms.viewModeAria')}>
-          <button
-            type="button"
-            className={`view-mode-switch__btn ${viewMode === 'grid' ? 'view-mode-switch__btn--active' : ''}`}
-            onClick={() => setViewMode('grid')}
-            title={t('rooms.gridView')}
-          >
-            <LayoutGrid size={15} />
-            <span>{t('rooms.gridView')}</span>
-          </button>
-          <button
-            type="button"
-            className={`view-mode-switch__btn ${viewMode === 'list' ? 'view-mode-switch__btn--active' : ''}`}
-            onClick={() => setViewMode('list')}
-            title={t('rooms.listView')}
-          >
-            <List size={15} />
-            <span>{t('rooms.listView')}</span>
-          </button>
-        </div>
-      </Card>
-
-      {/* Filter & Actions Toolbar */}
-      <div className="section-head section-head--flush room-toolbar">
-        <div className="toolbar-actions">
-          <SegmentedTabs
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: t('rooms.all') },
-              { value: 'available', label: t('rooms.available') },
-              { value: 'full', label: t('rooms.full') },
-              { value: 'maintenance', label: t('rooms.maintenance') },
-            ]}
-          />
-
-          <Select
-            aria-label={t('rooms.filterBuildingAria')}
-            value={buildingFilter}
-            onChange={(e) => setBuildingFilter(e.target.value)}
-            options={buildingOptions}
-          />
-
-          <Select
-            aria-label={t('rooms.filterTypeAria')}
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as RoomTypeCategory)}
-            options={[
-              { value: 'all', label: t('rooms.allTypes') },
-              { value: 'standard', label: t('rooms.typeStandard') },
-              { value: 'ac', label: t('rooms.typeAc') },
-              { value: 'service', label: t('rooms.typeService') },
-            ]}
-          />
-        </div>
-
-        <Button icon={<Plus size={15} />} onClick={openAddModal}>
-          {t('rooms.addRoom')}
-        </Button>
-      </div>
-
-      {/* Room Cards Grid OR List Table */}
-      {viewMode === 'list' ? (
-        <DataTable
-          columns={listColumns}
-          rows={visibleRooms}
-          getRowKey={(r) => r.id}
-          headerStyle="uppercase"
-        />
-      ) : (
-        <div ref={gridRef} className="classes-grid">
-          {visibleRooms.map((room) => {
-            const fillPct = Math.min(
-              100,
-              Math.round((room.occupied / Math.max(1, room.capacity)) * 100),
-            );
-            const hasAc = room.roomType.toUpperCase().includes('MÁY LẠNH');
-            const isService = room.roomType.toUpperCase().includes('DỊCH VỤ');
-
-            return (
-              <Card
-                key={room.id}
-                className={`class-card class-card--interactive class-card--status-${room.status}`}
-              >
-                <div className="class-card__head">
-                  <div className="stack-col">
-                    <span className="section-title">
-                      {localizeLabel(room.roomCode, lang)}
-                    </span>
-                    <span className="class-card__program">
-                      {localizeLabel(room.building, lang)} •{' '}
-                      {localizeLabel(room.roomType, lang)}
-                    </span>
-                  </div>
-
-                  <div className="class-card__head-right">
-                    <Badge tone={roomStatusTone[room.status]} variant="chip">
-                      {t(`roomStatus.${room.status}`)}
-                    </Badge>
-
-                    {import.meta.env.MODE === 'staging' && <DropdownMenu.Root>
-                      <DropdownMenu.Trigger asChild>
-                        <button
-                          type="button"
-                          className="room-menu-btn"
-                          aria-label={t('common.options')}
-                        >
-                          <MoreVertical size={15} />
-                        </button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content
-                          className="radix-dropdown"
-                          align="end"
-                          sideOffset={6}
-                        >
-                          <DropdownMenu.Item
-                            className="radix-dropdown__item"
-                            onSelect={() => handleToggleMaintenanceAction(room)}
-                          >
-                            {room.status === 'maintenance' ? (
-                              <Power size={14} />
-                            ) : (
-                              <Wrench size={14} />
-                            )}
-                            <span>
-                              {room.status === 'maintenance'
-                                ? t('rooms.actionSetActive')
-                                : t('rooms.actionSetMaintenance')}
-                            </span>
-                          </DropdownMenu.Item>
-                          <DropdownMenu.Item
-                            className="radix-dropdown__item"
-                            onSelect={() => openEditModal(room)}
-                          >
-                            <Pencil size={14} />
-                            <span>{t('rooms.actionEditRoom')}</span>
-                          </DropdownMenu.Item>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>}
-                  </div>
-                </div>
-
-                {/* Price & Amenity Tags */}
-                <div className="room-meta-strip">
-                  <span className="room-price tabular-nums">
-                    {formatPrice(room.monthlyPrice)}
-                    <span className="room-price__unit">/{t('rooms.perMonthShort')}</span>
-                  </span>
-                  <div className="room-amenities">
-                    {hasAc && (
-                      <span className="amenity-tag amenity-tag--info">
-                        <Snowflake size={11} /> {t('rooms.typeAc')}
-                      </span>
-                    )}
-                    {isService && (
-                      <span className="amenity-tag amenity-tag--indigo">
-                        <Sparkles size={11} /> {t('rooms.typeService')}
-                      </span>
-                    )}
-                    {!hasAc && !isService && (
-                      <span className="amenity-tag">
-                        <BedDouble size={11} /> {t('rooms.typeStandard')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="room-progress" aria-hidden="true">
-                  <div
-                    className={`room-progress__bar room-progress__bar--${room.status}`}
-                    style={{ width: `${room.status === 'maintenance' ? 100 : fillPct}%` }}
-                  />
-                </div>
-
-                {/* Interactive Bed Slots */}
-                <div className="class-card__slots">
-                  {room.status === 'maintenance' ? (
-                    <div className="maintenance-slot-banner">
-                      <span className="class-slot class-slot--paused">
-                        <Wrench size={16} />
-                      </span>
-                      <span className="cell-sub">{t('rooms.maintenanceNotice')}</span>
-                    </div>
-                  ) : (
-                    Array.from({ length: room.capacity }).map((_, idx) => {
-                      const filled = idx < room.occupied;
-                      const bedCode = `G-0${idx + 1}`;
-                      const occupantName = room.occupants[idx];
-
-                      if (filled && occupantName) {
-                        return (
-                          <button
-                            key={bedCode}
-                            type="button"
-                            className="bed-tile bed-tile--filled"
-                            title={`${bedCode}: ${occupantName}`}
-                            onClick={() =>
-                              handleOpenOccupiedDrawer(room, bedCode, occupantName)
-                            }
-                          >
-                            <span className="bed-tile__avatar">
-                              {getInitials(occupantName)}
-                            </span>
-                            <span className="bed-tile__code tabular-nums">{bedCode}</span>
-                          </button>
-                        );
-                      }
-
-                      return (
-                        <button
-                          key={bedCode}
-                          type="button"
-                          className="bed-tile bed-tile--available"
-                          disabled={import.meta.env.MODE !== 'staging'}
-                          title={import.meta.env.MODE === 'staging' ? t('rooms.clickToAssign', { bed: bedCode }) : bedCode}
-                          onClick={() => {
-                            setDrawer({ mode: 'assign', room, bedCode });
-                            setAssignName('');
-                            setAssignCode('');
-                          }}
-                        >
-                          <Plus size={14} />
-                          <span className="bed-tile__code tabular-nums">{bedCode}</span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="class-reps">
-                  <span className="class-reps__title">
-                    {t('rooms.occupants')} (
-                    {t('rooms.bedCount', {
-                      occupied: room.occupied,
-                      capacity: room.capacity,
-                    })}
-                    )
-                  </span>
-                  {room.occupants.length === 0 ? (
-                    <span className="cell-sub">{t('rooms.noOccupants')}</span>
-                  ) : (
-                    room.occupants.map((person, idx) => (
-                      <button
-                        key={`${person}-${idx}`}
-                        type="button"
-                        className="class-reps__row class-reps__row--clickable"
-                        onClick={() =>
-                          handleOpenOccupiedDrawer(room, `G-0${idx + 1}`, person)
-                        }
-                      >
-                        <Avatar name={person} size="sm" />
-                        <span>{person}</span>
-                        <span className="class-reps__bed tabular-nums">
-                          G-0{idx + 1}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+      {failed && (
+        <ConnectionErrorBanner title={t('auth.apiOfflineTitle')} message={t('apiErrors.GENERIC')} retryLabel={t('auth.retryBtn')} onRetry={reload} />
       )}
 
-      {/* Animated Slide-over Drawer (Assign Empty Bed OR Inspect/Transfer/Checkout Occupied Bed) */}
-      <AnimatePresence>
-        {drawer && (
-          <motion.div
-            key="room-bed-drawer"
-            className="ui-drawer-backdrop"
-            role="dialog"
-            aria-modal="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => setDrawer(null)}
-          >
-            <motion.aside
-              className="ui-drawer"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {drawer.mode === 'assign' ? (
-                <>
-                  <div className="ui-drawer__header">
-                    <div className="stack-col">
-                      <h3 className="ui-modal__title">{t('rooms.drawerTitle')}</h3>
-                      <span className="cell-sub tabular-nums">
-                        {drawer.room.building} • {drawer.room.roomCode} • {drawer.bedCode}
-                      </span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDrawer(null)}
-                      aria-label={t('common.close')}
-                    >
-                      <X size={16} />
-                    </Button>
-                  </div>
+      <div className="section-head section-head--flush room-toolbar">
+        <div className="toolbar-actions">
+          <Select aria-label={t('dorm.rooms.filterBuilding')} value={building} onChange={(e) => setBuilding(e.target.value)}
+            options={[{ value: 'all', label: t('dorm.rooms.allBuildings') }, ...buildings.map((b) => ({ value: b, label: t('dorm.buildingLabel', { code: b }) }))]} />
+          <Select aria-label={t('dorm.rooms.filterFloor')} value={floor} onChange={(e) => setFloor(e.target.value)}
+            options={[{ value: 'all', label: t('dorm.rooms.allFloors') }, ...floors.map((f) => ({ value: String(f), label: t('dorm.rooms.floor', { floor: f }) }))]} />
+          <Select aria-label={t('dorm.rooms.filterGender')} value={gender} onChange={(e) => setGender(e.target.value)}
+            options={[{ value: 'all', label: t('dorm.rooms.allZones') }, { value: 'MALE', label: t('dorm.zone.MALE') }, { value: 'FEMALE', label: t('dorm.zone.FEMALE') }]} />
+          <Select aria-label={t('dorm.rooms.filterStatus')} value={status} onChange={(e) => setStatus(e.target.value)}
+            options={[{ value: 'all', label: t('dorm.rooms.allStatuses') }, ...(['AVAILABLE', 'FULL', 'MAINTENANCE'] as const).map((s) => ({ value: s, label: t(`roomStatus.${s.toLowerCase()}`) }))]} />
+        </div>
+        <Button icon={<Plus size={15} />} onClick={() => setCreating(true)}>{t('dorm.rooms.addRoom')}</Button>
+      </div>
 
-                  <form className="ui-drawer__body" onSubmit={handleAssignSubmit}>
-                    <div className="drawer-summary-box">
-                      <div className="drawer-summary-box__icon">
-                        <BedDouble size={20} />
-                      </div>
-                      <div className="stack-col">
-                        <span className="cell-primary">
-                          {drawer.room.roomCode} — {drawer.bedCode}
-                        </span>
-                        <span className="cell-sub">
-                          {formatPrice(drawer.room.monthlyPrice)}/{t('rooms.perMonthShort')} •{' '}
-                          {t('rooms.bedCount', {
-                            occupied: drawer.room.occupied,
-                            capacity: drawer.room.capacity,
-                          })}
-                        </span>
-                      </div>
-                    </div>
-
-                    {candidateRegistrations.length > 0 && (
-                      <div className="stack-col" style={{ gap: 8 }}>
-                        <span className="class-reps__title">
-                          {t('rooms.waitingCandidates')}
-                        </span>
-                        <div className="candidate-list">
-                          {candidateRegistrations.map((reg) => (
-                            <button
-                              key={reg.id}
-                              type="button"
-                              className="candidate-chip"
-                              onClick={() => {
-                                setAssignName(reg.studentName);
-                                setAssignCode(reg.studentCode);
-                              }}
-                            >
-                              <Avatar name={reg.studentName} size="sm" />
-                              <div className="stack-col" style={{ alignItems: 'flex-start' }}>
-                                <span className="cell-primary">{reg.studentName}</span>
-                                <span className="cell-sub tabular-nums">
-                                  {reg.studentCode} • {reg.preferredBuilding}
-                                </span>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <Input
-                      id="assign-student-name"
-                      label={t('rooms.assignNameLabel')}
-                      placeholder={t('residents.fieldNamePlaceholder')}
-                      value={assignName}
-                      onChange={(e) => setAssignName(e.target.value)}
-                      required
-                      autoFocus
-                    />
-
-                    <Input
-                      id="assign-student-code"
-                      label={t('rooms.assignCodeLabel')}
-                      placeholder={t('residents.fieldCodePlaceholder')}
-                      value={assignCode}
-                      onChange={(e) => setAssignCode(e.target.value)}
-                    />
-
-                    <div className="ui-drawer__footer">
-                      <Button variant="outline" onClick={() => setDrawer(null)}>
-                        {t('common.cancel')}
-                      </Button>
-                      <Button type="submit" icon={<UserPlus size={15} />}>
-                        {t('rooms.confirmAssign')}
-                      </Button>
-                    </div>
-                  </form>
-                </>
-              ) : (
-                <>
-                  <div className="ui-drawer__header">
-                    <div className="stack-row">
-                      <Avatar name={drawer.occupantName} size="md" />
-                      <div className="stack-col">
-                        <h3 className="ui-modal__title">{drawer.occupantName}</h3>
-                        <span className="cell-sub tabular-nums">
-                          {drawer.room.building} • {drawer.room.roomCode} • {drawer.bedCode}
-                        </span>
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDrawer(null)}
-                      aria-label={t('common.close')}
-                    >
-                      <X size={16} />
-                    </Button>
-                  </div>
-
-                  <div className="ui-drawer__body">
-                    <div className="drawer-info-card">
-                      <div className="drawer-info-row">
-                        <span className="drawer-info-label">{t('residents.fieldCode')}</span>
-                        <span className="cell-primary tabular-nums">
-                          {matchedResidentForDrawer?.studentCode ?? '—'}
-                        </span>
-                      </div>
-                      <div className="drawer-info-row">
-                        <span className="drawer-info-label">{t('residents.colPhone')}</span>
-                        <span className="cell-primary tabular-nums">
-                          {matchedResidentForDrawer?.phone ?? '—'}
-                        </span>
-                      </div>
-                      <div className="drawer-info-row">
-                        <span className="drawer-info-label">{t('residents.colFee')}</span>
-                        <Badge
-                          tone={
-                            feeToneMap[matchedResidentForDrawer?.feeStatus ?? 'paid']
-                          }
-                        >
-                          <span
-                            className={`status-dot status-dot--${feeToneMap[matchedResidentForDrawer?.feeStatus ?? 'paid']}`}
-                          />
-                          {t(
-                            `invoiceStatus.${matchedResidentForDrawer?.feeStatus ?? 'paid'}`,
-                          )}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    {availableTransferTargets.length > 0 && (
-                      <div className="drawer-transfer-box">
-                        <Select
-                          id="drawer-transfer-target"
-                          label={t('rooms.transferToRoom')}
-                          value={transferRoomId}
-                          onChange={(e) => setTransferRoomId(e.target.value)}
-                          options={availableTransferTargets}
-                        />
-                        <Button
-                          variant="secondary"
-                          fullWidth
-                          icon={<ArrowRightLeft size={15} />}
-                          onClick={handleTransferFromDrawer}
-                        >
-                          {t('rooms.confirmTransferBed')}
-                        </Button>
-                      </div>
-                    )}
-
-                    <div className="ui-drawer__footer">
-                      <Button variant="outline" onClick={() => setDrawer(null)}>
-                        {t('common.close')}
-                      </Button>
-                      <Button
-                        variant="dark"
-                        icon={<LogOut size={15} />}
-                        onClick={() => handleCheckoutFromDrawer(matchedResidentForDrawer)}
-                      >
-                        {t('residents.actionCheckout')}
-                      </Button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Add / Edit Room Modal */}
-      <Modal
-        open={modalOpen}
-        title={editingRoom ? t('rooms.modalEditTitle') : t('rooms.modalTitle')}
-        onClose={() => setModalOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" form="add-room-form">
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        <form id="add-room-form" className="form-grid" noValidate onSubmit={handleSaveRoom}>
-          <div className="settings-grid-2">
-            <div className="stack-col">
-              {import.meta.env.MODE !== 'staging' ? (
-                <Input
-                  id="room-building"
-                  label={t('rooms.fieldBuilding')}
-                  value={building}
-                  onChange={(e) => {
-                    setBuilding(e.target.value);
-                    if (roomFormErrors.building) {
-                      setRoomFormErrors((prev) => ({ ...prev, building: '' }));
-                    }
-                  }}
-                />
-              ) : (
-                <Select
-                  id="room-building"
-                  label={t('rooms.fieldBuilding')}
-                  value={building}
-                  onChange={(e) => setBuilding(e.target.value)}
-                  options={[
-                    { value: 'Tòa A', label: localizeLabel('Tòa A', lang) },
-                    { value: 'Tòa B', label: localizeLabel('Tòa B', lang) },
-                  ]}
-                />
-              )}
-              {roomFormErrors.building && (
-                <span className="field-error">{roomFormErrors.building}</span>
-              )}
-            </div>
-            <div className="stack-col">
-              <Input
-                id="room-code"
-                label={t('rooms.fieldRoomCode')}
-                placeholder={t('rooms.fieldRoomCodePlaceholder')}
-                value={roomCode}
-                onChange={(e) => {
-                  setRoomCode(e.target.value);
-                  if (roomFormErrors.roomCode) {
-                    setRoomFormErrors((prev) => ({ ...prev, roomCode: '' }));
-                  }
-                }}
-              />
-              {roomFormErrors.roomCode && (
-                <span className="field-error">{roomFormErrors.roomCode}</span>
-              )}
-            </div>
+      {visible.length === 0 ? (
+        <EmptyState title={t('dorm.rooms.empty')} />
+      ) : (
+        <>
+          <RoomLegend />
+          <div className="campus">
+            {buildingsOf(visible).map((group) => (
+              <BuildingMap key={group.buildingCode} group={group} onOpen={setOpenRoom} />
+            ))}
           </div>
-          <Select
-            id="room-type"
-            label={t('rooms.fieldRoomType')}
-            value={roomType}
-            onChange={(e) => handleRoomTypePresetChange(e.target.value)}
-            options={[
-              {
-                value: 'PHÒNG 4 GIƯỜNG • TIÊU CHUẨN',
-                label: `${localizeLabel('Phòng 4 giường • Tiêu chuẩn', lang)} (800.000đ/${t('rooms.perMonthShort')})`,
-              },
-              {
-                value: 'PHÒNG 4 GIƯỜNG • MÁY LẠNH',
-                label: `${localizeLabel('Phòng 4 giường • Máy lạnh', lang)} (1.100.000đ/${t('rooms.perMonthShort')})`,
-              },
-              {
-                value: 'PHÒNG 2 GIƯỜNG • DỊCH VỤ',
-                label: `${localizeLabel('Phòng 2 giường • Dịch vụ', lang)} (1.500.000đ/${t('rooms.perMonthShort')})`,
-              },
-            ]}
-          />
-          <div className="settings-grid-2">
-            <div className="stack-col">
-              <Input
-                id="room-price"
-                type="number"
-                min={0}
-                step={50000}
-                label={t('rooms.fieldPrice')}
-                value={monthlyPrice}
-                onChange={(e) => {
-                  setMonthlyPrice(e.target.value);
-                  if (roomFormErrors.monthlyPrice) {
-                    setRoomFormErrors((prev) => ({ ...prev, monthlyPrice: '' }));
-                  }
-                }}
-              />
-              {roomFormErrors.monthlyPrice && (
-                <span className="field-error">{roomFormErrors.monthlyPrice}</span>
-              )}
-            </div>
-            <div className="stack-col">
-              <Input
-                id="room-capacity"
-                type="number"
-                min={editingRoom ? Math.max(1, editingRoom.occupied) : 1}
-                max={12}
-                label={t('rooms.fieldCapacity')}
-                value={capacity}
-                onChange={(e) => {
-                  setCapacity(e.target.value);
-                  if (roomFormErrors.capacity) {
-                    setRoomFormErrors((prev) => ({ ...prev, capacity: '' }));
-                  }
-                }}
-              />
-              {roomFormErrors.capacity && (
-                <span className="field-error">{roomFormErrors.capacity}</span>
-              )}
-            </div>
-          </div>
-        </form>
-      </Modal>
+        </>
+      )}
+
+      {openRoom && <RoomBedsModal room={openRoom} onClose={() => setOpenRoom(null)} onChanged={changed} />}
+      {creating && <CreateRoomModal buildings={buildings} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); changed(); }} />}
     </>
+  );
+}
+
+interface BuildingGroup { buildingCode: string; floors: [number, RoomDto[]][] }
+
+/** Rooms by building, then by floor from the ground up, so one screen shows the whole dorm. */
+function buildingsOf(rooms: RoomDto[]): BuildingGroup[] {
+  const byBuilding = new Map<string, Map<number, RoomDto[]>>();
+  for (const room of rooms) {
+    const floorsOfBuilding = byBuilding.get(room.buildingCode) ?? new Map<number, RoomDto[]>();
+    floorsOfBuilding.set(room.floor, [...(floorsOfBuilding.get(room.floor) ?? []), room]);
+    byBuilding.set(room.buildingCode, floorsOfBuilding);
+  }
+  return [...byBuilding.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([buildingCode, floorsOfBuilding]) => ({
+      buildingCode,
+      floors: [...floorsOfBuilding.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([floorNo, floorRooms]): [number, RoomDto[]] => [floorNo, floorRooms.sort((x, y) => x.roomCode.localeCompare(y.roomCode))]),
+    }));
+}
+
+function RoomLegend() {
+  const { t } = useTranslation();
+  return (
+    <div className="room-legend">
+      {(['occupied', 'free', 'maintenance'] as const).map((state) => (
+        <span key={state} className="room-legend__item"><BedSingle size={16} strokeWidth={2.25} className={`bunk__bed bunk__bed--${state}`} />{t(`dorm.rooms.bed_${state}`)}</span>
+      ))}
+      <span className="room-legend__item"><span className="room-legend__swatch unit--maintenance" />{t('dorm.rooms.state.maintenance')}</span>
+    </div>
+  );
+}
+
+/** A building drawn as a cross-section: roof with its name, floors stacked top to bottom, rooms side by side. */
+function BuildingMap({ group, onOpen }: { group: BuildingGroup; onOpen: (room: RoomDto) => void }) {
+  const { t } = useTranslation();
+  const rooms = group.floors.flatMap(([, floorRooms]) => floorRooms);
+  const beds = rooms.reduce((n, r) => n + r.bedCount, 0);
+  const occupied = rooms.reduce((n, r) => n + r.occupiedBeds, 0);
+  const zones = [...new Set(rooms.map((r) => r.genderType).filter(Boolean))];
+  const topDown = [...group.floors].reverse();
+
+  return (
+    <section className="tower" aria-label={t('dorm.buildingLabel', { code: group.buildingCode })}>
+      <header className="tower__roof">
+        <h3 className="tower__name">
+          {t('dorm.buildingLabel', { code: group.buildingCode })}
+          {zones.length > 0 && <span className="tower__zone">{zones.map((z) => t(`dorm.zone.${z}`)).join(', ')}</span>}
+        </h3>
+        <span className="tower__occupancy tabular-nums" title={t('dorm.rooms.occupancy', { occupied, beds })}>{occupied}/{beds}</span>
+      </header>
+      {topDown.map(([floorNo, floorRooms]) => (
+        <div key={floorNo} className="tower__floor">
+          <div className="tower__level tabular-nums" title={t('dorm.rooms.floor', { floor: floorNo })}>{floorNo}</div>
+          <div className="tower__rooms">
+            {floorRooms.map((room) => <RoomTile key={room.id} room={room} onOpen={() => onOpen(room)} />)}
+          </div>
+        </div>
+      ))}
+      <div className="tower__ground" aria-hidden="true" />
+    </section>
+  );
+}
+
+/** One room seen from above: bunk beds along the wall, each split into its upper and lower bed. */
+function RoomTile({ room, onOpen }: { room: RoomDto; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const state = room.status.toLowerCase() as 'available' | 'full' | 'maintenance';
+  const summary = [room.roomCode, t(`dorm.roomType.${room.roomType}`, { defaultValue: room.roomType }),
+    `${formatMoney(room.monthlyPrice)}/${t('rooms.perMonthShort')}`,
+    t('dorm.rooms.occupancy', { occupied: room.occupiedBeds, beds: room.bedCount })].join(' • ');
+
+  return (
+    <button type="button" className={`unit unit--${state}`} title={summary} aria-label={summary} onClick={onOpen}>
+      <span className="unit__head">
+        <strong className="unit__code tabular-nums">{room.roomCode}</strong>
+        <span className="unit__count tabular-nums">{room.occupiedBeds}/{room.bedCount}</span>
+      </span>
+      <span className="unit__plan" aria-hidden="true">
+        {bunksOf(room.beds).map((bunk, i) => (
+          <span key={i} className="bunk">
+            {bunk.upper ? <BedSingle size={20} strokeWidth={2.25} className={`bunk__bed bunk__bed--${bunk.upper}`} /> : <span className="bunk__bed" />}
+            <BedSingle size={20} strokeWidth={2.25} className={`bunk__bed bunk__bed--${bunk.lower}`} />
+          </span>
+        ))}
+      </span>
+    </button>
+  );
+}
+
+function RoomBedsModal({ room, onClose, onChanged }: { room: RoomDto; onClose: () => void; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const { data: beds, loading, reload } = useApiData<BedDto[]>(`/api/rooms/${room.id}/beds`);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [moving, setMoving] = useState<BedDto | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editingBed, setEditingBed] = useState<BedDto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const selected = beds?.find((b) => b.id === selectedId) ?? null;
+
+  const toggleMaintenance = async (bed: BedDto) => {
+    setBusy(true);
+    try {
+      await apiClient.patch(`/api/beds/${bed.id}`, { maintenance: !bed.maintenance });
+      toast.success(t(bed.maintenance ? 'dorm.rooms.toastBedActive' : 'dorm.rooms.toastBedMaintenance', { bed: bed.bedCode }));
+      reload();
+      onChanged();
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open title={`${room.roomCode} • ${t('dorm.buildingLabel', { code: room.buildingCode })}`} onClose={onClose}
+      height={680}
+      actions={!editing && !moving && !editingBed && (
+        <Button size="sm" variant="outline" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>{t('dorm.rooms.editRoom')}</Button>
+      )}>
+      {editing ? (
+        <EditRoomForm room={room} onCancel={() => setEditing(false)} onDone={() => { onChanged(); onClose(); }} />
+      ) : loading || !beds ? (
+        <LoadingSkeleton rows={3} />
+      ) : editingBed ? (
+        <EditBedForm bed={editingBed} onCancel={() => setEditingBed(null)}
+          onDone={() => { setEditingBed(null); reload(); onChanged(); }} />
+      ) : moving ? (
+        <TransferForm bed={moving} onCancel={() => setMoving(null)} onDone={() => { setMoving(null); reload(); onChanged(); }} />
+      ) : (
+        <>
+          <BedGrid beds={beds} selectedId={selectedId} onSelect={setSelectedId}
+            onEdit={(bed) => setEditingBed(beds.find((b) => b.id === bed.id) ?? null)} />
+          <div className="bed-detail">
+            {!selected ? (
+              <span className="cell-sub">{t('dorm.rooms.pickBed')}</span>
+            ) : (
+              <>
+                <div className="bed-detail__head">
+                  <span className="cell-primary tabular-nums">{selected.bedCode}</span>
+                  <Badge tone={bedTone[bedState(selected)]} variant="chip">
+                    {selected.studentName ? t('dorm.rooms.bedOccupied') : selected.maintenance ? t('dorm.rooms.bedMaintenance') : t('dorm.rooms.bedEmpty')}
+                  </Badge>
+                <div className="table-action-group bed-detail__actions">
+                  {selected.stayId && (
+                    <Button size="sm" variant="outline" icon={<ArrowRightLeft size={14} />} onClick={() => setMoving(selected)}>
+                      {t('dorm.rooms.transfer')}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" icon={<Wrench size={14} />} disabled={busy} onClick={() => void toggleMaintenance(selected)}>
+                    <Swap active={selected.maintenance ? 'end' : 'start'} views={{ end: t('dorm.rooms.endMaintenance'), start: t('dorm.rooms.startMaintenance') }} />
+                  </Button>
+                </div>
+                </div>
+                {selected.stayId ? (
+                  <dl className="detail-list">
+                    <dt>{t('dorm.rooms.resident')}</dt><dd>{selected.studentName}</dd>
+                    <dt>{t('dorm.portal.studentCode')}</dt><dd className="tabular-nums">{selected.studentCode}</dd>
+                    <dt>{t('dorm.portal.faculty')}</dt><dd>{selected.faculty ?? '—'}</dd>
+                    <dt>{t('dorm.portal.phone')}</dt><dd className="tabular-nums">{selected.phone ?? '—'}</dd>
+                    <dt>{t('dorm.portal.emergency')}</dt><dd>{selected.emergencyName ? `${selected.emergencyName} • ${selected.emergencyPhone}` : '—'}</dd>
+                    <dt>{t('dorm.rooms.checkIn')}</dt><dd className="tabular-nums">{formatDate(selected.checkIn)}</dd>
+                    <dt>{t('dorm.rooms.monthlyPrice')}</dt><dd className="tabular-nums">{formatMoney(selected.monthlyPrice ?? room.monthlyPrice)}/{t('rooms.perMonthShort')}</dd>
+                  </dl>
+                ) : (
+                  <dl className="detail-list">
+                    <dt>{t('dorm.portal.roomType')}</dt><dd>{t(`dorm.roomType.${room.roomType}`, { defaultValue: room.roomType })}</dd>
+                    <dt>{t('dorm.rooms.zone')}</dt><dd>{room.genderType ? t(`dorm.zone.${room.genderType}`) : t('dorm.zone.unset')}</dd>
+                    <dt>{t('dorm.rooms.monthlyPrice')}</dt><dd className="tabular-nums">{formatMoney(room.monthlyPrice)}/{t('rooms.perMonthShort')}</dd>
+                  </dl>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/** Edits one bed: its code (which also orders the bunk) and whether it is under maintenance. */
+function EditBedForm({ bed, onCancel, onDone }: { bed: BedDto; onCancel: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [bedCode, setBedCode] = useState(bed.bedCode);
+  const [maintenance, setMaintenance] = useState(bed.maintenance ? 'on' : 'off');
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await apiClient.patch(`/api/beds/${bed.id}`, { bedCode: bedCode.trim(), maintenance: maintenance === 'on' });
+      toast.success(t('dorm.rooms.toastBedUpdated', { bed: bedCode.trim() }));
+      onDone();
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="form-grid">
+      <span className="cell-primary">{t('dorm.rooms.editBed', { bed: bed.bedCode })}</span>
+      <Input id="edit-bed-code" label={t('dorm.rooms.bedCode')} value={bedCode} maxLength={10} onChange={(e) => setBedCode(e.target.value)} />
+      <Select id="edit-bed-maintenance" label={t('dorm.rooms.bedStatus')} value={maintenance} onChange={(e) => setMaintenance(e.target.value)}
+        options={[{ value: 'off', label: t('dorm.rooms.bedInUse') }, { value: 'on', label: t('dorm.rooms.bedMaintenance') }]} />
+      {bed.studentName && (
+        <Swap active={maintenance === 'on' ? 'warn' : 'none'} views={{
+          warn: <span className="cell-sub">{t('dorm.rooms.bedMaintenanceOccupied', { name: bed.studentName })}</span>,
+          none: null,
+        }} />
+      )}
+      <p className="cell-sub">{t('dorm.rooms.bedCodeHint')}</p>
+      <div className="table-action-group">
+        <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button variant="primary" disabled={busy || !bedCode.trim()} onClick={() => void save()}>{t('common.save')}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Edits a room; the server keeps used beds and rooms with history safe and explains a refusal. */
+function EditRoomForm({ room, onCancel, onDone }: { room: RoomDto; onCancel: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({
+    roomCode: room.roomCode, floor: String(room.floor), roomType: room.roomType, capacity: String(room.bedCount),
+    monthlyPrice: String(room.monthlyPrice), maintenance: room.roomMaintenance ? 'on' : 'off',
+  });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const capacity = Number(form.capacity);
+  const valid = form.roomCode.trim().length >= 2 && Number(form.floor) >= 1 && Number(form.floor) <= 20
+    && Number.isInteger(capacity) && capacity >= 1 && capacity <= 12 && Number(form.monthlyPrice) >= 0 && form.monthlyPrice !== '';
+
+  const run = async (action: () => Promise<unknown>, message: string) => {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(message);
+      onDone();
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => run(() => apiClient.put(`/api/rooms/${room.id}`, {
+    roomCode: form.roomCode.trim(), floor: Number(form.floor), roomType: form.roomType, capacity,
+    monthlyPrice: Number(form.monthlyPrice), maintenance: form.maintenance === 'on',
+  }), t('dorm.rooms.toastUpdated', { room: form.roomCode.trim() }));
+  const remove = () => run(() => apiClient.delete(`/api/rooms/${room.id}`), t('dorm.rooms.toastDeleted', { room: room.roomCode }));
+
+  return (
+    <div className="form-grid">
+      <Input id="edit-room-code" label={t('dorm.rooms.roomCode')} value={form.roomCode} onChange={set('roomCode')} />
+      <Input id="edit-room-floor" type="number" min={1} max={20} label={t('dorm.rooms.floorLabel')} value={form.floor} onChange={set('floor')} />
+      <Select id="edit-room-type" label={t('dorm.rooms.roomTypeLabel')} value={form.roomType} onChange={set('roomType')}
+        options={ROOM_TYPES.map((type) => ({ value: type, label: t(`dorm.roomType.${type}`) }))} />
+      <Input id="edit-room-capacity" type="number" min={1} max={12} label={t('dorm.rooms.capacity')} value={form.capacity} onChange={set('capacity')} />
+      <Input id="edit-room-price" type="number" min={0} label={t('dorm.rooms.monthlyPrice')} value={form.monthlyPrice} onChange={set('monthlyPrice')} />
+      <Select id="edit-room-maintenance" label={t('dorm.rooms.roomMaintenance')} value={form.maintenance} onChange={set('maintenance')}
+        options={[{ value: 'off', label: t('dorm.rooms.roomActive') }, { value: 'on', label: t('dorm.rooms.state.maintenance') }]} />
+      <p className="cell-sub">{t('dorm.rooms.editHint')}</p>
+      <Swap active={confirmDelete ? 'confirm' : 'idle'} views={{
+        confirm: (
+        <div className="room-delete-confirm">
+          <span>{t('dorm.rooms.deleteConfirm', { room: room.roomCode })}</span>
+          <div className="table-action-group">
+            <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>{t('common.cancel')}</Button>
+            <Button size="sm" variant="dark" disabled={busy} onClick={() => void remove()}>{t('dorm.rooms.deleteRoom')}</Button>
+          </div>
+        </div>
+        ),
+        idle: (
+        <div className="table-action-group room-edit-actions">
+          <Button variant="ghost" className="room-delete-btn" icon={<Trash2 size={14} />} onClick={() => setConfirmDelete(true)}>{t('dorm.rooms.deleteRoom')}</Button>
+          <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="primary" disabled={busy || !valid} onClick={() => void save()}>{t('common.save')}</Button>
+        </div>
+        ),
+      }} />
+    </div>
+  );
+}
+
+function TransferForm({ bed, onCancel, onDone }: { bed: BedDto; onCancel: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const { data: options, loading } = useApiData<AvailableBedDto[]>(`/api/beds/available?registrationId=${encodeURIComponent(bed.registrationId ?? '')}`);
+  const [bedId, setBedId] = useState('');
+  const [reason, setReason] = useState('');
+  const [date, setDate] = useState(todayVn());
+  const [busy, setBusy] = useState(false);
+  const target = options?.find((o) => o.id === (bedId || options[0]?.id));
+
+  const submit = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      await apiClient.post(`/api/stays/${bed.stayId}/transfer`, { bedId: target.id, reason: reason.trim(), transferDate: date });
+      toast.success(t('dorm.rooms.toastTransferred', { name: bed.studentName, room: target.roomCode }));
+      onDone();
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <LoadingSkeleton rows={2} />;
+  return (
+    <div className="form-grid">
+      <span className="cell-primary">{t('dorm.rooms.transferTitle', { name: bed.studentName })}</span>
+      {options && options.length > 0 ? (
+        <>
+          <Select id="transfer-bed" label={t('dorm.rooms.newBed')} value={target?.id ?? ''} onChange={(e) => setBedId(e.target.value)}
+            options={options.map((o) => ({ value: o.id, label: `${t('dorm.buildingLabel', { code: o.buildingCode })} • ${o.roomCode} • ${o.bedCode} • ${formatMoney(o.monthlyPrice)}` }))} />
+          <Input id="transfer-reason" label={t('dorm.rooms.reason')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          <Input id="transfer-date" type="date" label={t('dorm.rooms.transferDate')} value={date} min={bed.checkIn ?? undefined} max={todayVn()} onChange={(e) => setDate(e.target.value)} />
+          {target && (
+            <p className="cell-sub">
+              {t('dorm.rooms.transferSummary', {
+                from: bed.bedCode, fromPrice: formatMoney(bed.monthlyPrice ?? 0),
+                to: `${target.roomCode} • ${target.bedCode}`, toPrice: formatMoney(target.monthlyPrice), date: formatDate(date),
+              })}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="cell-sub">{t('dorm.reg.noBeds')}</p>
+      )}
+      <div className="table-action-group">
+        <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button variant="primary" disabled={busy || !target || reason.trim().length < 3} onClick={() => void submit()}>
+          {t('dorm.rooms.confirmTransfer')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CreateRoomModal({ buildings, onClose, onCreated }: { buildings: string[]; onClose: () => void; onCreated: () => void }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ buildingCode: buildings[0] ?? '', roomCode: '', floor: '1', roomType: 'STANDARD_4', capacity: '8', monthlyPrice: '800000' });
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const valid = form.buildingCode.trim() && form.roomCode.trim().length >= 2 && Number(form.capacity) >= 1 && Number(form.capacity) <= 12;
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await apiClient.post('/api/rooms', {
+        buildingCode: form.buildingCode.trim(), roomCode: form.roomCode.trim(), floor: Number(form.floor),
+        roomType: form.roomType, capacity: Number(form.capacity), monthlyPrice: Number(form.monthlyPrice),
+      });
+      toast.success(t('dorm.rooms.toastCreated', { room: form.roomCode.trim() }));
+      onCreated();
+    } catch (error) {
+      toast.error(apiErrorMessage(t, error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open title={t('dorm.rooms.addRoom')} onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !valid} onClick={() => void submit()}>{t('common.save')}</Button></>}>
+      <div className="form-grid">
+        <Input id="room-building" label={t('dorm.rooms.buildingCode')} value={form.buildingCode} onChange={set('buildingCode')} />
+        <Input id="room-code" label={t('dorm.rooms.roomCode')} value={form.roomCode} onChange={set('roomCode')} />
+        <Input id="room-floor" type="number" min={1} max={20} label={t('dorm.rooms.floorLabel')} value={form.floor} onChange={set('floor')} />
+        <Select id="room-type" label={t('dorm.rooms.roomTypeLabel')} value={form.roomType} onChange={set('roomType')}
+          options={ROOM_TYPES.map((type) => ({ value: type, label: t(`dorm.roomType.${type}`) }))} />
+        <Input id="room-capacity" type="number" min={1} max={12} label={t('dorm.rooms.capacity')} value={form.capacity} onChange={set('capacity')} />
+        <Input id="room-price" type="number" min={0} label={t('dorm.rooms.monthlyPrice')} value={form.monthlyPrice} onChange={set('monthlyPrice')} />
+      </div>
+    </Modal>
   );
 }
