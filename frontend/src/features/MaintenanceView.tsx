@@ -93,8 +93,8 @@ export function MaintenanceView({
   const [createOpen, setCreateOpen] = useState(false);
 
   const scoped = useMemo(
-    () => (isStudent ? tickets.filter((tk) => user && tk.ownerUserId === user.id) : tickets),
-    [tickets, isStudent, user],
+    () => (isStudent ? tickets.filter((tk) => tk.isOwn !== false || tk.sharedWithRoom) : tickets),
+    [tickets, isStudent],
   );
 
   const counts = useMemo(() => ({
@@ -405,6 +405,7 @@ function CreateTicketModal({ rooms, residents, studentRoomCode, onClose, onCreat
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [equipment, setEquipment] = useState(EQUIPMENT[CATEGORIES[0]][0]);
   const [priority, setPriority] = useState<MaintenancePriority>('medium');
+  const [visibility, setVisibility] = useState<'shared' | 'private'>('shared');
   const [description, setDescription] = useState('');
   const [error, setError] = useState(false);
 
@@ -419,12 +420,15 @@ function CreateTicketModal({ rooms, residents, studentRoomCode, onClose, onCreat
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim() || !room) { setError(true); return; }
+    const matchedRoom = rooms.find((r) => r.roomCode.replace(/^Phòng\s+/i, '').trim() === room);
     onCreate({
+      roomId: matchedRoom?.id,
       roomCode: room,
       reportedBy: studentRoomCode ? (user?.fullName ?? '') : reportedBy,
       category,
       equipment,
       priority,
+      sharedWithRoom: visibility === 'shared',
       description: description.trim(),
     });
   };
@@ -485,6 +489,17 @@ function CreateTicketModal({ rooms, residents, studentRoomCode, onClose, onCreat
               { value: 'low', label: t('maintenancePriority.low') },
               { value: 'medium', label: t('maintenancePriority.medium') },
               { value: 'urgent', label: t('maintenancePriority.urgent') },
+            ]}
+          />
+        </div>
+        <div className="ui-field">
+          <span className="ui-field__label">{t('maintenance.fieldVisibility')}</span>
+          <SegmentedTabs
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              { value: 'shared', label: t('maintenance.sharedRoom') },
+              { value: 'private', label: t('maintenance.privateIssue') },
             ]}
           />
         </div>

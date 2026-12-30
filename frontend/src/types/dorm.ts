@@ -37,8 +37,11 @@ export interface MaintenanceTicket {
   ownerUserId?: string;
   id: string;
   ticketCode: string;
+  roomId?: string;
   roomCode: string;
   reportedBy: string;
+  isOwn?: boolean;
+  sharedWithRoom?: boolean;
   category?: string;
   equipment: string;
   description: string;
@@ -52,6 +55,29 @@ export interface MaintenanceTicket {
   cancelReason?: MaintenanceCancelReason;
   /** Required when cancelReason is 'other'. */
   cancelNote?: string;
+}
+
+export interface MaintenanceDto {
+  id: string;
+  ticketCode: string;
+  roomId: string;
+  roomCode: string;
+  buildingCode: string;
+  reportedBy: string | null;
+  isOwn: boolean;
+  sharedWithRoom: boolean;
+  category: string;
+  equipment: string;
+  description: string;
+  priority: MaintenancePriority;
+  status: 'NEW' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  resolutionNote: string | null;
+  cancelReason: MaintenanceCancelReason | null;
+  cancelNote: string | null;
 }
 
 // ---- API data (Worker + D1) ----

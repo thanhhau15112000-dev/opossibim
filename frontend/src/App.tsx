@@ -27,7 +27,7 @@ import type { NavItem } from './components/layout/Sidebar';
 import { ConnectionErrorBanner } from './components/ui';
 import { AuthProvider } from './context/AuthContext';
 import { getDefaultRouteForRole, useAuth } from './context/authHelpers';
-import { initialMaintenance, initialResidents } from './data/mockData';
+import { initialResidents } from './data/mockData';
 import { MaintenanceView } from './features/MaintenanceView';
 import { RoomsView } from './features/RoomsView';
 import { DashboardView } from './features/DashboardView';
@@ -41,17 +41,46 @@ import { BillingView } from './features/BillingView';
 import { MyInvoicesView } from './features/MyInvoicesView';
 import { useApiData } from './hooks/useApiData';
 import { useTheme } from './hooks/useTheme';
-import { todayVn } from './lib/format';
+import { apiClient } from './lib/api';
 import type {
   InvoiceDto,
   DormRoom,
   MaintenanceCancelReason,
+  MaintenanceDto,
   MaintenanceTicket,
   NotificationDto,
   RegistrationDto,
   Resident,
   RoomDto,
 } from './types/dorm';
+
+function mapMaintenanceDtoToTicket(dto: MaintenanceDto): MaintenanceTicket {
+  const statusMap: Record<MaintenanceDto['status'], MaintenanceTicket['status']> = {
+    NEW: 'new',
+    IN_PROGRESS: 'in_progress',
+    COMPLETED: 'completed',
+    CANCELLED: 'cancelled',
+  };
+  return {
+    id: dto.id,
+    ticketCode: dto.ticketCode,
+    roomId: dto.roomId,
+    roomCode: dto.roomCode,
+    reportedBy: dto.reportedBy ?? '—',
+    isOwn: dto.isOwn,
+    sharedWithRoom: dto.sharedWithRoom,
+    category: dto.category,
+    equipment: dto.equipment,
+    description: dto.description,
+    priority: dto.priority,
+    createdAt: dto.createdAt,
+    status: statusMap[dto.status],
+    closedAt: dto.completedAt ?? dto.cancelledAt ?? undefined,
+    resolutionNote: dto.resolutionNote ?? undefined,
+    cancelReason: dto.cancelReason ?? undefined,
+    cancelNote: dto.cancelNote ?? undefined,
+  };
+}
 
 function mapBackendRoomToDormRoom(item: RoomDto): DormRoom {
   const statusMap: Record<RoomDto['status'], DormRoom['status']> = {
@@ -92,9 +121,13 @@ function AuthenticatedWorkspace() {
   const [searchValue, setSearchValue] = useState('');
   const isAdmin = user?.role === USER_ROLES.ADMIN;
   const isStaging = import.meta.env.MODE === 'staging';
-  // Billing and maintenance still run on staging mock data until their API exists.
+  // Residents list on staging mock data until its summary API is connected.
   const [residents] = useState<Resident[]>(isStaging && isAdmin ? initialResidents : []);
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(isStaging && isAdmin ? initialMaintenance : []);
+  const maintenanceApi = useApiData<MaintenanceDto[]>('/api/maintenance');
+  const tickets = useMemo<MaintenanceTicket[]>(
+    () => (maintenanceApi.data ?? []).map(mapMaintenanceDtoToTicket),
+    [maintenanceApi.data],
+  );
   const roomsApi = useApiData<RoomDto[]>(isAdmin ? '/api/rooms' : null);
   const rooms = useMemo<DormRoom[]>(() => (roomsApi.data ?? []).map(mapBackendRoomToDormRoom), [roomsApi.data]);
   const inbox = useApiData<NotificationDto[]>('/api/notifications');
@@ -176,37 +209,33 @@ function AuthenticatedWorkspace() {
   const handleCreateTicket = (
     ticket: Omit<MaintenanceTicket, 'id' | 'ticketCode' | 'createdAt' | 'status'>,
   ) => {
-    // Next number after the highest one this year, so a code is never reused.
-    const today = todayVn();
-    const prefix = `BT-${today.slice(0, 4)}-`;
-    const last = Math.max(0, ...tickets
-      .filter((tk) => tk.ticketCode.startsWith(prefix))
-      .map((tk) => Number(tk.ticketCode.slice(prefix.length)) || 0));
-    const nextCode = `${prefix}${String(last + 1).padStart(3, '0')}`;
-    setTickets((prev) => [
-      {
-        ...ticket,
-        ownerUserId: user?.id,
-        id: String(Date.now()),
-        ticketCode: nextCode,
-        createdAt: today,
-        status: 'new',
-      },
-      ...prev,
-    ]);
+    void apiClient.post('/api/maintenance', {
+      roomId: ticket.roomId,
+      category: ticket.category ?? 'Điện',
+      equipment: ticket.equipment,
+      description: ticket.description,
+      priority: ticket.priority ?? 'medium',
+      sharedWithRoom: ticket.sharedWithRoom ?? true,
+    }).then(() => maintenanceApi.reload()).catch(() => undefined);
   };
 
   /** The office moves a ticket forward itself: new → in progress → completed, or cancels an open one. */
-  const updateOpenTicket = (id: string, change: Partial<MaintenanceTicket>) => {
-    setTickets((prev) => prev.map((tk) => (
-      tk.id === id && (tk.status === 'new' || tk.status === 'in_progress') ? { ...tk, ...change } : tk
-    )));
+  const handleStartTicket = (id: string) => {
+    void apiClient.patch(`/api/maintenance/${id}/start`, {})
+      .then(() => { maintenanceApi.reload(); inbox.reload(); })
+      .catch(() => undefined);
   };
-  const handleStartTicket = (id: string) => updateOpenTicket(id, { status: 'in_progress' });
-  const handleCompleteTicket = (id: string, resolutionNote?: string) =>
-    updateOpenTicket(id, { status: 'completed', closedAt: todayVn(), resolutionNote });
-  const handleCancelTicket = (id: string, cancelReason: MaintenanceCancelReason, cancelNote?: string) =>
-    updateOpenTicket(id, { status: 'cancelled', closedAt: todayVn(), cancelReason, cancelNote });
+  const handleCompleteTicket = (id: string, resolutionNote?: string) => {
+    void apiClient.patch(`/api/maintenance/${id}/complete`, {
+      resolutionNote: resolutionNote?.trim() || 'Đã xử lý xong',
+    }).then(() => { maintenanceApi.reload(); inbox.reload(); }).catch(() => undefined);
+  };
+  const handleCancelTicket = (id: string, cancelReason: MaintenanceCancelReason, cancelNote?: string) => {
+    void apiClient.patch(`/api/maintenance/${id}/cancel`, {
+      reason: cancelReason,
+      note: cancelNote,
+    }).then(() => { maintenanceApi.reload(); inbox.reload(); }).catch(() => undefined);
+  };
 
   const only = (role: UserRole, view: ReactElement) => <ProtectedRoute allowedRoles={[role]}>{view}</ProtectedRoute>;
   const admin = (view: ReactElement) => only(USER_ROLES.ADMIN, view);
@@ -257,16 +286,16 @@ function AuthenticatedWorkspace() {
         <Route path="/student/notices" element={only(USER_ROLES.STUDENT, <NoticesView onChanged={inbox.reload} />)} />
         <Route path="/admin/billing" element={admin(<BillingView />)} />
         <Route path="/student/billing" element={only(USER_ROLES.STUDENT, <MyInvoicesView onChanged={myInvoicesApi.reload} />)} />
+        <Route path="/admin/maintenance" element={admin(
+          <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
+        )} />
+        <Route path="/student/maintenance" element={only(USER_ROLES.STUDENT,
+          <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
+        )} />
 
-        {/* Staging preview on mock data until maintenance and settings have an API */}
+        {/* Staging preview on mock data until settings has an API */}
         {isStaging && <>
-          <Route path="/admin/maintenance" element={admin(
-            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
-          )} />
           <Route path="/admin/settings" element={admin(<SettingsView />)} />
-          <Route path="/student/maintenance" element={only(USER_ROLES.STUDENT,
-            <MaintenanceView tickets={tickets} rooms={rooms} residents={residents} onCreateTicket={handleCreateTicket} onStartTicket={handleStartTicket} onCompleteTicket={handleCompleteTicket} onCancelTicket={handleCancelTicket} />,
-          )} />
           <Route path="/student/settings" element={only(USER_ROLES.STUDENT, <SettingsView />)} />
         </>}
         <Route

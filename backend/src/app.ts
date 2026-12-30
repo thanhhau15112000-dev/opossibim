@@ -6,6 +6,7 @@ import {
   createNotificationController, createRegistrationController, createStayController, createStudentController,
 } from './controllers/dorm.controller.js';
 import { createInvoiceController } from './controllers/invoice.controller.js';
+import { createMaintenanceController } from './controllers/maintenance.controller.js';
 import { createRoomController } from './controllers/room.controller.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 import { requireSession, sameOrigin } from './middlewares/session.js';
@@ -14,9 +15,11 @@ import {
   bedRoutes, notificationRoutes, registrationRoutes, stayRoutes, studentRoutes,
 } from './routes/dorm.routes.js';
 import { bankTransactionRoutes, invoiceRoutes, rateRoutes } from './routes/invoice.routes.js';
+import { maintenanceRoutes } from './routes/maintenance.routes.js';
 import { roomRoutes } from './routes/room.routes.js';
 import { createAuthService } from './services/auth.service.js';
 import { createInvoiceService, type Payee } from './services/invoice.service.js';
+import { createMaintenanceService } from './services/maintenance.service.js';
 import { createNotificationService } from './services/notification.service.js';
 import { createRegistrationService } from './services/registration.service.js';
 import { createRoomService } from './services/room.service.js';
@@ -62,6 +65,7 @@ export function createApp({ db, googleClientId, appOrigin, sepay, payee }: AppCo
   app.use('/api/invoices', invoiceRoutes(invoices));
   app.use('/api/utility-rates', rateRoutes(invoices));
   app.use('/api/bank-transactions', bankTransactionRoutes(invoices));
+  app.use('/api/maintenance', maintenanceRoutes(createMaintenanceController(createMaintenanceService(db))));
   app.use('/api/notifications', notificationRoutes(createNotificationController(createNotificationService(db))));
 
   app.use(notFound);
