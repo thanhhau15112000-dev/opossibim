@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
 import type { ZodType } from 'zod';
 import {
-  approveRegistrationSchema, checkInSchema, createRegistrationSchema, rejectRegistrationSchema, updateBedSchema,
-  studentProfileSchema, transferSchema,
+  approveRegistrationSchema, checkInSchema, createRegistrationSchema, rejectRegistrationSchema,
+  rosterImportSchema, studentProfileSchema, transferSchema, updateBedSchema, verifyStudentSchema,
 } from '../models/dorm.model.js';
 import type { SessionUser } from '../models/user.model.js';
 import type { NotificationService } from '../services/notification.service.js';
@@ -28,6 +28,21 @@ export function createStudentController(students: StudentService) {
     },
     async saveOwn(req: Request, res: Response) {
       res.json({ success: true, data: await students.saveOwn(userOf(res).id, parse(studentProfileSchema, req.body)) });
+    },
+    async listRoster(req: Request, res: Response) {
+      const search = typeof req.query.search === 'string' ? req.query.search : '';
+      res.json({ success: true, data: await students.listRoster(search) });
+    },
+    async importRoster(req: Request, res: Response) {
+      const data = await students.importRoster(parse(rosterImportSchema, req.body));
+      res.status(201).json({ success: true, data });
+    },
+    async listForVerification(_req: Request, res: Response) {
+      res.json({ success: true, data: await students.listForVerification() });
+    },
+    async verifyCard(req: Request, res: Response) {
+      const data = await students.verifyCard(userOf(res).id, param(req), parse(verifyStudentSchema, req.body));
+      res.json({ success: true, data });
     },
   };
 }

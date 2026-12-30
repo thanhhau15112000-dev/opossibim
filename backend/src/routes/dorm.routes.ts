@@ -12,6 +12,10 @@ export function studentRoutes(c: ReturnType<typeof createStudentController>) {
   const router = Router();
   router.get('/me', student, c.getOwn);
   router.put('/me', student, ...jsonBody, c.saveOwn);
+  router.get('/roster', admin, c.listRoster);
+  router.post('/roster', admin, ...jsonBody, c.importRoster);
+  router.get('/verification', admin, c.listForVerification);
+  router.patch('/:id/verify', admin, ...jsonBody, c.verifyCard);
   return router;
 }
 

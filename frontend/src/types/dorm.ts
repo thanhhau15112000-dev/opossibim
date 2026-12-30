@@ -212,13 +212,19 @@ export interface NotificationDto {
   readAt: string | null;
 }
 
+export type VerificationStatus = 'PENDING' | 'MATCHED' | 'VERIFIED' | 'MISMATCH';
+
 export interface StudentProfile {
+  id?: string;
   studentCode: string;
   gender: Gender | null;
   faculty: string | null;
   phone: string | null;
   emergencyName: string | null;
   emergencyPhone: string | null;
+  verificationStatus?: VerificationStatus;
+  cardCheckedAt?: string | null;
+  verificationNote?: string | null;
 }
 
 export type PriorityGroup = 'NONE' | 'POLICY' | 'POOR' | 'ETHNIC_REMOTE' | 'ORPHAN_DISABLED';

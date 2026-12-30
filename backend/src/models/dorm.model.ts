@@ -48,7 +48,26 @@ export const transferSchema = z.object({
 // The bed code also orders bunks: the odd code of a pair is the lower bed.
 export const updateBedSchema = z.object({ maintenance: z.boolean(), bedCode: z.string().trim().min(1).max(10).optional() });
 
+export const rosterImportSchema = z.object({
+  records: z.array(z.object({
+    studentCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,20}$/),
+    fullName: z.string().trim().min(2).max(120),
+    gender: z.enum(['MALE', 'FEMALE']),
+    faculty: z.string().trim().min(2).max(100),
+    className: z.string().trim().max(40).optional().transform((v) => v || null),
+    email: z.string().trim().email().max(120).optional().transform((v) => v || null),
+    status: z.enum(['ACTIVE', 'GRADUATED', 'SUSPENDED']).default('ACTIVE'),
+  })).min(1).max(500),
+});
+
+export const verifyStudentSchema = z.object({
+  decision: z.enum(['VERIFIED', 'MISMATCH']),
+  note: z.string().trim().max(300).optional().transform((v) => v || null),
+});
+
 export type StudentProfileInput = z.infer<typeof studentProfileSchema>;
+export type RosterImportInput = z.infer<typeof rosterImportSchema>;
+export type VerifyStudentInput = z.infer<typeof verifyStudentSchema>;
 export type CreateRegistrationInput = z.infer<typeof createRegistrationSchema>;
 export type CheckInInput = z.infer<typeof checkInSchema>;
 export type TransferInput = z.infer<typeof transferSchema>;
@@ -56,4 +75,5 @@ export type TransferInput = z.infer<typeof transferSchema>;
 /** Notification types. The UI renders each from i18n; `message` carries only the detail (codes, reason). */
 export type NotificationType =
   | 'REGISTRATION_APPROVED' | 'REGISTRATION_REJECTED' | 'CHECKED_IN' | 'TRANSFERRED' | 'INVOICE_ISSUED' | 'PAYMENT'
-  | 'MAINTENANCE_STARTED' | 'MAINTENANCE_COMPLETED' | 'MAINTENANCE_CANCELLED';
+  | 'MAINTENANCE_STARTED' | 'MAINTENANCE_COMPLETED' | 'MAINTENANCE_CANCELLED'
+  | 'STUDENT_VERIFIED' | 'STUDENT_MISMATCH';
